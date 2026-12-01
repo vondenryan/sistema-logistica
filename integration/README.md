@@ -14,7 +14,9 @@ A integração começou em `076a5ae` e incorporou a `develop` de `5db7d4f`, que 
 
 ## Subir
 
-Requisitos: Java 21, Maven 3.9, Node 22, npm e Docker Compose v2. Na raiz, rode:
+Requisitos: JDK 21 com `javac`, Maven 3.9, Node 22, npm e Docker Compose v2. Confira o Java que o Maven usa com `mvn -v`. No WSL, execute o build em um clone dentro da pasta pessoal do Ubuntu e use o Java, Node e npm instalados nessa distribuição.
+
+Na raiz, rode:
 
 ```sh
 bash integration/build.sh
