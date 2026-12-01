@@ -36,9 +36,16 @@ describe('mapa e cotação na interface', () => {
   const lat=w.get('input[inputmode=decimal]'); const lon=w.findAll('input[inputmode=decimal]')[1]
   expect((lat.element as HTMLInputElement).value).toBe('-26.123457'); expect((lon.element as HTMLInputElement).value).toBe('-49.765432')
   events.tileerror!(); await w.vm.$nextTick(); expect(w.text()).toContain('Mapa indisponível')
+  for (const [field, value] of [
+    ['ID da origem', originId], ['Nome', 'Cliente'], ['Endereço', 'Rua A'],
+    ['Cidade', 'Cidade'], ['UF', 'sc'], ['Descrição do item 1', 'Caixa'],
+    ['Peso unitário (kg)', '1.000'],
+  ]) {
+    await w.findAll('label').find(label => label.text() === field)!.get('input').setValue(value)
+  }
   await lat.setValue('-25.5'); await lon.setValue('-48.75'); await w.get('form').trigger('submit'); await flushPromises()
   const create=calls.find(c=>c.path.endsWith('/orders') && c.body)
-  expect(create?.body.destination.latitude).toBe(-25.5); expect(create?.body.destination.longitude).toBe(-48.75)
+  expect(create?.body.destination.state).toBe('SC'); expect(create?.body.destination.latitude).toBe(-25.5); expect(create?.body.destination.longitude).toBe(-48.75)
   w.unmount()
  })
  it('identifica cotação com distância simulada', async () => {

@@ -17,8 +17,8 @@ async function generate() {
   errorMessage.value = null
   receipt.value = null
 
-  if (!orderId.value.trim()) {
-    errorMessage.value = 'Informe o ID do pedido (UUID).'
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(orderId.value.trim())) {
+    errorMessage.value = 'Informe um ID de pedido válido (UUID).'
     return
   }
 

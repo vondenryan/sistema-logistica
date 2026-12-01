@@ -8,6 +8,7 @@ import java.util.*;
 import org.springframework.core.annotation.Order;
 import org.springframework.http.*;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.web.ErrorResponse;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
@@ -78,8 +79,17 @@ class Errors {
         .body(problem);
   }
 
+  @ExceptionHandler(MethodArgumentTypeMismatchException.class)
+  ResponseEntity<ProblemDetail> invalidArgument(MethodArgumentTypeMismatchException error) {
+    var problem = body("VALIDATION_ERROR");
+    problem.setProperty(
+        "details", List.of(Map.of("field", error.getName(), "reason", "INVALID_VALUE")));
+    return ResponseEntity.badRequest()
+        .contentType(MediaType.APPLICATION_PROBLEM_JSON)
+        .body(problem);
+  }
+
   @ExceptionHandler({
-    MethodArgumentTypeMismatchException.class,
     MethodArgumentNotValidException.class,
     org.springframework.web.bind.MissingServletRequestParameterException.class
   })
@@ -101,6 +111,12 @@ class Errors {
 
   @ExceptionHandler(Exception.class)
   ResponseEntity<ProblemDetail> other(Exception e) {
+    if (e instanceof ErrorResponse response) {
+      return ResponseEntity.status(response.getStatusCode())
+          .headers(response.getHeaders())
+          .contentType(MediaType.APPLICATION_PROBLEM_JSON)
+          .body(response.getBody());
+    }
     return ResponseEntity.internalServerError()
         .contentType(MediaType.APPLICATION_PROBLEM_JSON)
         .body(body("INTERNAL_ERROR"));

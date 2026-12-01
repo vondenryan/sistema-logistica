@@ -8,6 +8,13 @@ export interface OrderInput { storeId: string; originId: string; destination: Ad
 export type OrderStatus = 'DRAFT' | 'CONFIRMED' | 'CANCELLED'
 export interface Order extends OrderInput { orderId: string; status: OrderStatus; origin?: Address; trackingCode: string; totalWeightKg: string; freightAmount: string | null; currency: 'BRL'; createdAt: string }
 export interface Page<T> { items: T[]; page: number; size: number; totalItems: number }
+export function requireUuid(value: string, label: string): string {
+  const id = value.trim()
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) {
+    throw new Error(`Informe um UUID válido para ${label}.`)
+  }
+  return id
+}
 export class ApiError extends Error { constructor(public problem: ProblemDetail) { super(problem.detail || problem.title) } }
 export class Api {
   constructor(private token: () => string | null) {}
@@ -33,7 +40,7 @@ export class Api {
   quote(id: string) { return this.request<FreightQuote>(`/orders/${encodeURIComponent(id)}/freight-quote`, 'POST', {}) }
   suggest(originId: string, orderIds: string[]) { return this.request<Suggestion>('/routes/suggest', 'POST', { originId, orderIds }) }
   createRoute(originId: string, orderIds: string[]) { return this.request<RouteSnapshot>('/routes', 'POST', { originId, orderIds }) }
-  getRoute(id: string) { return this.request<RouteSnapshot>(`/routes/${encodeURIComponent(id)}`) }
+  getRoute(id: string) { return this.request<RouteSnapshot>(`/routes/${requireUuid(id, 'a rota')}`) }
   assignRoute(id: string) { return this.request<RouteSnapshot>(`/routes/${encodeURIComponent(id)}/assign`, 'POST', {}) }
   completeRoute(id: string) { return this.request<RouteSnapshot>(`/routes/${encodeURIComponent(id)}/complete`, 'POST', {}) }
   startRoute(id: string) { return this.request<RouteSnapshot>(`/routes/${encodeURIComponent(id)}/start`, 'POST', {}) }

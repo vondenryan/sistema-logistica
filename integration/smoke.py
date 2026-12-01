@@ -67,6 +67,16 @@ def register():
     origin = create("/origins", {
         "storeId": store["id"], "type": "STORE", "address": reference["address"], "active": True,
     })
+    carrier = create("/carriers", {"name": f"Transportadora {uuid4()}", "active": True})
+    supplier = create("/suppliers", {"name": "Fornecedor integrado", "storeId": store["id"]})
+    for resource, entity, patch in (
+        ("stores", store, {"name": store["name"] + " editada"}),
+        ("origins", origin, {"address": {**origin["address"], "latitude": -26.48}}),
+        ("carriers", carrier, {"name": carrier["name"] + " editada"}),
+        ("suppliers", supplier, {"contactEmail": "fornecedor@example.invalid"}),
+    ):
+        _, edited = request(f"/{resource}/{entity['id']}", token=operator, method="PATCH", body=patch)
+        assert edited["id"] == entity["id"]
     created_driver = create("/drivers", {"name": "Motorista cadastrado no smoke", "active": True})
     vehicle = create("/vehicles", {
         "identifier": f"INT-{uuid4().hex[:10]}", "capacityKg": "3100.000",
@@ -92,13 +102,17 @@ def lifecycle():
     recipient = f"cliente-{uuid4().hex}@example.invalid"
 
     def create_order(email=None):
-        _, order = request("/orders", token=operator, statuses=(201,), body={
+        payload = {
             "storeId": state["store"], "originId": state["origin"],
             "destination": {"line1": "Rua Destino, 12", "city": "Cidade Fictícia",
                             "state": "SC", "country": "BR", "latitude": -26.49, "longitude": -49.08},
             "recipientName": "Cliente de teste", "recipientEmail": email,
             "items": [{"description": "Carga fictícia", "quantity": 1, "unitWeightKg": "3000.000"}],
-        })
+        }
+        _, order = request("/orders", token=operator, statuses=(201,), body=payload)
+        _, updated = request(f"/orders/{order['orderId']}", token=operator, method="PATCH",
+                             body={**payload, "recipientName": "Cliente atualizado"})
+        assert updated["recipientName"] == "Cliente atualizado"
         for _ in range(2):
             _, confirmed = request(f"/orders/{order['orderId']}/confirm", token=operator, body={})
             assert confirmed["status"] == "CONFIRMED"

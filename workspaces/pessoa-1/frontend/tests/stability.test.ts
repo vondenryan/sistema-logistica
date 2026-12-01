@@ -5,6 +5,8 @@ import RoutesView from '../src/RoutesView.vue'
 import { Api } from '../src/api'
 import { createSession } from '../src/session'
 
+const existingRouteId = '33333333-3333-4333-8333-333333333333'
+const missingRouteId = '33333333-3333-4333-8333-333333333334'
 const actor = { actorId:'a', role:'OPERATOR', storeId:null, driverId:null }
 const order = { orderId:'one', storeId:'store', originId:'origin', status:'CONFIRMED', recipientName:'Private A', totalWeightKg:'1.000', destination:{line1:'A',city:'C',state:'SC'}, items:[], freightAmount:'99.00' }
 const json = (data: unknown, status = 200) => new Response(JSON.stringify(data), {status, headers:{'Content-Type':'application/json'}})
@@ -39,16 +41,16 @@ describe('validação de rotas e erros HTTP', () => {
   await boxes[10].setValue(true); expect(w.get('[role=alert]').text()).toContain('máximo 10'); expect((boxes[10].element as HTMLInputElement).checked).toBe(false); expect(w.text()).toContain('(10/10)'); w.unmount()
  })
  it('limpa rota anterior quando a nova consulta falha com 404', async () => {
-  vi.stubGlobal('fetch',vi.fn((url:string) => Promise.resolve(String(url).endsWith('/old') ? json({routeId:'old',storeId:'store',originId:'origin',status:'PLANNED',orderIds:['one']}) : json({status:404,detail:'Rota não encontrada',title:'Não encontrada',details:[]},404))))
-  const w=mount(RoutesView,{props:{api:new Api(()=>'x'),role:'DRIVER'}}); await w.get('input').setValue('old'); await w.get('form').trigger('submit'); await flushPromises(); expect(w.text()).toContain('Rota old'); await w.get('input').setValue('missing'); await w.get('form').trigger('submit'); await flushPromises(); expect(w.get('[role=alert]').text()).toContain('Rota não encontrada'); expect(w.text()).not.toContain('Rota old'); w.unmount()
+  vi.stubGlobal('fetch',vi.fn((url:string) => Promise.resolve(String(url).endsWith('/' + existingRouteId) ? json({routeId:existingRouteId,storeId:'store',originId:'origin',status:'PLANNED',orderIds:['one']}) : json({status:404,detail:'Rota não encontrada',title:'Não encontrada',details:[]},404))))
+  const w=mount(RoutesView,{props:{api:new Api(()=>'x'),role:'DRIVER'}}); await w.get('input').setValue(existingRouteId); await w.get('form').trigger('submit'); await flushPromises(); expect(w.text()).toContain('Rota ' + existingRouteId); await w.get('input').setValue(missingRouteId); await w.get('form').trigger('submit'); await flushPromises(); expect(w.get('[role=alert]').text()).toContain('Rota não encontrada'); expect(w.text()).not.toContain('Rota ' + existingRouteId); w.unmount()
  })
  it.each([403,409,422,503])('apresenta detalhe do erro %i', async status => {
   vi.stubGlobal('fetch',vi.fn(() => Promise.resolve(json({status,detail:`Falha ${status}`,title:'Erro',details:[]},status))))
-  const w=mount(RoutesView,{props:{api:new Api(()=>'x'),role:'DRIVER'}}); await w.get('input').setValue('id'); await w.get('form').trigger('submit'); await flushPromises(); expect(w.get('[role=alert]').text()).toContain(`Falha ${status}`); w.unmount()
+  const w=mount(RoutesView,{props:{api:new Api(()=>'x'),role:'DRIVER'}}); await w.get('input').setValue(existingRouteId); await w.get('form').trigger('submit'); await flushPromises(); expect(w.get('[role=alert]').text()).toContain(`Falha ${status}`); w.unmount()
  })
  it('apresenta falha de rede e emite expiração em 401', async () => {
   const fetch=vi.fn().mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce(json({status:401,detail:'Sessão expirada',title:'Erro',details:[]},401)); vi.stubGlobal('fetch',fetch)
-  const w=mount(RoutesView,{props:{api:new Api(()=>'x'),role:'DRIVER'}}); await w.get('input').setValue('id'); await w.get('form').trigger('submit'); await flushPromises(); expect(w.get('[role=alert]').text()).toContain('Não foi possível conectar'); await w.get('form').trigger('submit'); await flushPromises(); expect(w.emitted('expired')).toHaveLength(1); w.unmount()
+  const w=mount(RoutesView,{props:{api:new Api(()=>'x'),role:'DRIVER'}}); await w.get('input').setValue(existingRouteId); await w.get('form').trigger('submit'); await flushPromises(); expect(w.get('[role=alert]').text()).toContain('Não foi possível conectar'); await w.get('form').trigger('submit'); await flushPromises(); expect(w.emitted('expired')).toHaveLength(1); w.unmount()
  })
 })
 
@@ -68,7 +70,7 @@ describe('operações pendentes e troca de sessão', () => {
  })
  it('não emite expiração para 401 recebido após desmontar rotas', async () => {
   const pending=deferred(); vi.stubGlobal('fetch',vi.fn(() => pending.promise)); const expired=vi.fn()
-  const w=mount(RoutesView,{props:{api:new Api(()=>'x'),role:'DRIVER',onExpired:expired}}); await w.get('input').setValue('id'); await w.get('form').trigger('submit'); w.unmount(); pending.resolve(json({status:401,title:'Erro',detail:'Sessão expirada',details:[]},401)); await flushPromises(); expect(expired).not.toHaveBeenCalled()
+  const w=mount(RoutesView,{props:{api:new Api(()=>'x'),role:'DRIVER',onExpired:expired}}); await w.get('input').setValue(existingRouteId); await w.get('form').trigger('submit'); w.unmount(); pending.resolve(json({status:401,title:'Erro',detail:'Sessão expirada',details:[]},401)); await flushPromises(); expect(expired).not.toHaveBeenCalled()
  })
 })
 
