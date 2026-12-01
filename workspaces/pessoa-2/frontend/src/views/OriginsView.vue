@@ -439,7 +439,10 @@ function emptyAddress(): OriginAddressForm {
           </thead>
           <tbody>
             <tr v-for="origin in origins" :key="origin.id">
-              <td>{{ origin.type === 'STORE' ? 'Loja' : 'Centro de distribuição' }}</td>
+              <td>
+                <div>{{ origin.type === 'STORE' ? 'Loja' : 'Centro de distribuição' }}</div>
+                <small class="record-id">UUID <code>{{ origin.id }}</code></small>
+              </td>
               <td>{{ origin.address.line1 }}, {{ origin.address.city }} - {{ origin.address.state }}</td>
               <td>{{ stores.find((store) => store.id === origin.storeId)?.name ?? origin.storeId }}</td>
               <td>{{ origin.active ? 'Ativa' : 'Inativa' }}</td>

@@ -424,3 +424,12 @@ th {
     flex-wrap: wrap;
   }
 }
+
+.record-id {
+  display: block;
+  margin-top: 0.25rem;
+}
+
+.record-id code {
+  overflow-wrap: anywhere;
+}

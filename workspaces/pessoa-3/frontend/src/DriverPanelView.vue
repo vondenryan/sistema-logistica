@@ -148,9 +148,11 @@ onMounted(() => loadDeliveries())
     >
       <div style="display: flex; justify-content: space-between; align-items: center; gap: 0.5rem">
         <div>
-          <strong>Entrega {{ item.deliveryId.slice(0, 8) }}</strong>
+          <strong>Entrega</strong>
+          <div>UUID da entrega <code style="overflow-wrap: anywhere">{{ item.deliveryId }}</code></div>
+          <div>UUID do pedido <code style="overflow-wrap: anywhere">{{ item.orderId }}</code></div>
           <div style="font-size: 0.85rem; color: #64748b">
-            Pedido: {{ item.orderId.slice(0, 8) }} · Atualizado em
+            Atualizado em
             {{ new Date(item.updatedAt).toLocaleString('pt-BR') }}
           </div>
         </div>
