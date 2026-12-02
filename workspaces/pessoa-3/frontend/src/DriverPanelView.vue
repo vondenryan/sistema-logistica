@@ -114,8 +114,8 @@ onMounted(() => loadDeliveries())
 <template>
   <section aria-label="Painel do Motorista">
     <div class="card">
-      <div style="display: flex; justify-content: space-between; align-items: center">
-        <h2 style="margin: 0">Minhas Entregas ({{ totalItems }})</h2>
+      <div class="card-head">
+        <h2>Minhas Entregas ({{ totalItems }})</h2>
         <button class="btn btn-secondary" :disabled="loading" @click="loadDeliveries()">
           {{ loading ? 'Atualizando...' : 'Atualizar' }}
         </button>
@@ -146,12 +146,12 @@ onMounted(() => loadDeliveries())
       class="card"
       :data-delivery-id="item.deliveryId"
     >
-      <div style="display: flex; justify-content: space-between; align-items: center; gap: 0.5rem">
+      <div class="card-head">
         <div>
           <strong>Entrega</strong>
-          <div>UUID da entrega <code style="overflow-wrap: anywhere">{{ item.deliveryId }}</code></div>
-          <div>UUID do pedido <code style="overflow-wrap: anywhere">{{ item.orderId }}</code></div>
-          <div style="font-size: 0.85rem; color: #64748b">
+          <div>UUID da entrega <code>{{ item.deliveryId }}</code></div>
+          <div>UUID do pedido <code>{{ item.orderId }}</code></div>
+          <div class="delivery-meta">
             Atualizado em
             {{ new Date(item.updatedAt).toLocaleString('pt-BR') }}
           </div>
@@ -161,7 +161,7 @@ onMounted(() => loadDeliveries())
         </span>
       </div>
 
-      <div v-if="item.receiverName" style="margin-top: 0.5rem; font-size: 0.9rem">
+      <div v-if="item.receiverName" class="section-gap delivery-meta">
         Recebido por: <strong>{{ item.receiverName }}</strong>
       </div>
 
@@ -187,7 +187,7 @@ onMounted(() => loadDeliveries())
         </button>
       </div>
 
-      <div v-if="item.status === 'IN_TRANSIT'" style="margin-top: 1rem">
+      <div v-if="item.status === 'IN_TRANSIT'" class="section-gap">
         <div class="actions-row">
           <input
             v-model="receiverInputs[item.deliveryId]"

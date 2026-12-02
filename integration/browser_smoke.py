@@ -13,17 +13,27 @@ def login(page, account):
     page.get_by_role("button", name="Entrar").click()
 
 
+def check_theme(page):
+    brand = page.locator(".top .brand")
+    expect(brand).to_contain_text("Fluxo")
+    assert brand.locator(".mark").evaluate("(mark) => getComputedStyle(mark).backgroundColor") == "rgb(23, 107, 80)"
+    assert page.locator("html").evaluate("(root) => getComputedStyle(root).backgroundColor") == "rgb(244, 247, 244)"
+
+
 with sync_playwright() as playwright:
     browser = playwright.chromium.launch(executable_path=os.environ.get("CHROMIUM_PATH"))
     page = browser.new_page()
     page.goto(base)
+    check_theme(page)
     page.get_by_role("link", name="Pedidos, frete e rotas").click()
+    check_theme(page)
     login(page, "operator")
     expect(page.get_by_role("heading", name="Pedidos", exact=True)).to_be_visible()
     page.reload()
     expect(page.get_by_role("heading", name="Pedidos", exact=True)).to_be_visible()
     page.get_by_role("link", name="Módulos", exact=True).click()
     page.get_by_role("link", name="Parceiros e frota").click()
+    check_theme(page)
     login(page, "operator")
     page.get_by_role("button", name="Cadastrar loja", exact=True).click()
     name = f"Loja Chromium {uuid4()}"
@@ -47,6 +57,7 @@ with sync_playwright() as playwright:
     page.get_by_role("link", name="Módulos", exact=True).click()
     page.get_by_role("link", name="Rastreamento público", exact=True).click()
     expect(page.get_by_label("Código de rastreamento")).to_be_visible()
+    check_theme(page)
     page.reload()
     expect(page.get_by_label("Código de rastreamento")).to_be_visible()
     page.get_by_role("button", name="Painel do Motorista").click()
@@ -54,5 +65,11 @@ with sync_playwright() as playwright:
     expect(page.get_by_role("heading", name="Minhas Entregas", exact=False)).to_be_visible()
     page.reload()
     expect(page.get_by_role("heading", name="Minhas Entregas", exact=False)).to_be_visible()
+    for path in ("/", "/pedidos/", "/frota/vehicles", "/entregas/#rastreamento"):
+        mobile = browser.new_page(viewport={"width": 375, "height": 800})
+        mobile.goto(base + path)
+        check_theme(mobile)
+        assert mobile.evaluate("document.documentElement.scrollWidth === window.innerWidth"), path
+        mobile.close()
     browser.close()
 print("Chromium verificou navegação, login, permissões da loja e recarga dos três módulos.")

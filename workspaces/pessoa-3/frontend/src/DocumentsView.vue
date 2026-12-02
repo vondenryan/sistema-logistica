@@ -60,18 +60,7 @@ async function download() {
 
 <template>
   <section class="card" aria-label="Documentos Fiscais Simulados">
-    <div
-      style="
-        background: #fef2f2;
-        border: 2px solid #dc2626;
-        color: #991b1b;
-        padding: 0.75rem 1rem;
-        border-radius: 0.5rem;
-        font-weight: 700;
-        text-align: center;
-        margin-bottom: 1rem;
-      "
-    >
+    <div class="alert error academic-warning">
       SIMULAÇÃO ACADÊMICA — SEM VALIDADE FISCAL
     </div>
 
@@ -95,11 +84,11 @@ async function download() {
       </button>
     </form>
 
-    <div v-if="errorMessage" class="alert-error" role="alert" style="margin-top: 1rem">
+    <div v-if="errorMessage" class="alert-error section-gap" role="alert">
       {{ errorMessage }}
     </div>
 
-    <div v-if="receipt" class="card" style="margin-top: 1rem; background: #f8fafc">
+    <div v-if="receipt" class="card receipt">
       <div><strong>Documento ID:</strong> {{ receipt.documentId }}</div>
       <div><strong>Pedido:</strong> {{ receipt.orderId }}</div>
       <div><strong>Tipo:</strong> {{ receipt.documentType }}</div>

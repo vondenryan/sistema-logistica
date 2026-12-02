@@ -3,23 +3,30 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Sistema de Logística</title>
+  <title>Fluxo · Gestão logística</title>
+  <link rel="stylesheet" href="/fluxo.css">
   <style>
-    body { font: 1.125rem system-ui, sans-serif; color: #142033; background: #f1f5f9; margin: 0; }
-    main { max-width: 42rem; margin: 4rem auto; padding: 1.5rem; }
-    nav { display: grid; gap: .75rem; }
-    a { border: 1px solid #94a3b8; padding: 1rem; border-radius: .5rem; background: white; color: #173a65; }
+    .module-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: 16px; }
+    .module-grid a { display: flex; justify-content: space-between; align-items: center; gap: 12px; text-decoration: none; font-weight: 700; }
+    .module-grid a:hover { border-color: var(--accent); background: var(--accent-soft); }
+    .tracking { margin-top: 24px; }
   </style>
 </head>
 <body>
+  <header class="top">
+    <div class="brand">
+      <span class="mark" aria-hidden="true">↗</span>
+      <div><strong>Fluxo</strong><small>GESTÃO LOGÍSTICA</small></div>
+    </div>
+  </header>
   <main>
-    <h1>Sistema de Logística</h1>
-    <nav aria-label="Módulos">
-      <a href="/pedidos/">Pedidos, frete e rotas</a>
-      <a href="/frota/">Parceiros e frota</a>
-      <a href="/entregas/">Entregas, rastreamento e documentos</a>
-      <a href="/entregas/#rastreamento">Rastreamento público</a>
+    <div class="page-head"><h1>Sistema de Logística</h1></div>
+    <nav class="module-grid" aria-label="Módulos">
+      <a class="card" href="/pedidos/">Pedidos, frete e rotas <span aria-hidden="true">→</span></a>
+      <a class="card" href="/frota/">Parceiros e frota <span aria-hidden="true">→</span></a>
+      <a class="card" href="/entregas/">Entregas, rastreamento e documentos <span aria-hidden="true">→</span></a>
     </nav>
+    <p class="tracking"><a class="link" href="/entregas/#rastreamento">Rastreamento público</a></p>
   </main>
 </body>
 </html>
