@@ -26,13 +26,25 @@ public class QuoteService {
     this.configuredTariff = configuredTariff;
   }
 
-  public QuoteStore.Quote quote(UUID id) {
+  private OrderSnapshot confirmedOrder(UUID id) {
     ActorContext actor = actors.requireActor();
     if (actor.role() == Role.DRIVER) throw new ContractException("FORBIDDEN");
     OrderSnapshot order = orders.getById(id);
     if (actor.role() == Role.STORE && !Objects.equals(actor.storeId(), order.storeId()))
       throw new ContractException("NOT_FOUND");
     if (order.status() != OrderStatus.CONFIRMED) throw new ContractException("PRECONDITION_FAILED");
+    return order;
+  }
+
+  public QuoteStore.Quote existingQuote(UUID id) {
+    confirmedOrder(id);
+    var quote = store.latestQuote(id);
+    if (quote == null) throw new ContractException("NOT_FOUND");
+    return quote;
+  }
+
+  public QuoteStore.Quote quote(UUID id) {
+    var order = confirmedOrder(id);
     QuoteStore.Quote existing = store.latestQuote(id);
     if (existing != null) return existing;
     BigDecimal tariff;

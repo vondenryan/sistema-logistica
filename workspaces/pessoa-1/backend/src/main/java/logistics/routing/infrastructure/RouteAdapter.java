@@ -74,6 +74,16 @@ class RouteAdapter implements RouteStore, DriverRouteLookupPort {
     return rows.get(0);
   }
 
+  public Optional<UUID> findRouteIdByOrderId(UUID orderId) {
+    return db
+        .query(
+            "SELECT route_id FROM routing.route_stops WHERE order_id=?",
+            (row, index) -> row.getObject(1, UUID.class),
+            orderId)
+        .stream()
+        .findFirst();
+  }
+
   public void reorder(UUID id, List<UUID> ids) {
     db.update("UPDATE routing.route_stops SET position=-position-1 WHERE route_id=?", id);
     for (int i = 0; i < ids.size(); i++)

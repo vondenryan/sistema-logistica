@@ -37,6 +37,8 @@ export class Api {
   create(input: OrderInput) { return this.request<Order>('/orders', 'POST', input) }
   update(id: string, input: OrderInput) { return this.request<Order>(`/orders/${encodeURIComponent(id)}`, 'PATCH', input) }
   confirm(id: string) { return this.request<Order>(`/orders/${encodeURIComponent(id)}/confirm`, 'POST', {}) }
+  existingQuote(id: string) { return this.request<FreightQuote>(`/orders/${encodeURIComponent(id)}/freight-quote`) }
+  orderRoute(id: string) { return this.request<{routeId: string | null}>(`/orders/${encodeURIComponent(id)}/route`) }
   quote(id: string) { return this.request<FreightQuote>(`/orders/${encodeURIComponent(id)}/freight-quote`, 'POST', {}) }
   suggest(originId: string, orderIds: string[]) { return this.request<Suggestion>('/routes/suggest', 'POST', { originId, orderIds }) }
   createRoute(originId: string, orderIds: string[]) { return this.request<RouteSnapshot>('/routes', 'POST', { originId, orderIds }) }

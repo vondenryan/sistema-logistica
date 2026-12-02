@@ -14,12 +14,13 @@ const order = {orderId,storeId,originId,status:'CONFIRMED',destination:{line1:'R
 const quote = {quoteId:'88888888-8888-4888-8888-888888888888',orderId,distanceKm:'12.000',tariffPerKm:'2.50',amount:'30.00',currency:'BRL',calculatedAt:'2026-11-14T12:00:00.000Z',source:'FAKE'}
 function fake(expiresAt='2099-01-01T00:00:00.000Z') {
  const calls: {path:string;body:any}[]=[]
+ let quoted = false
  vi.stubGlobal('fetch', vi.fn(async (url: string, init: RequestInit) => {
   const path=String(url), body=init.body ? JSON.parse(String(init.body)) : undefined; calls.push({path,body})
-  let result: unknown = order
+  let result: unknown = quoted ? {...order, freightAmount: quote.amount} : order
   if(path.endsWith('/auth/login')) result={accessToken:'fixture',tokenType:'Bearer',expiresAt,actor}
   else if(path.includes('/orders?')) result={items:[order],page:0,size:20,totalItems:1}
-  else if(path.endsWith('/freight-quote')) result=quote
+  else if(path.endsWith('/freight-quote')) { if (init.method === 'POST') quoted = true; result=quote }
   return new Response(JSON.stringify(result),{status:200,headers:{'Content-Type':'application/json'}})
  }))
  return calls
@@ -48,9 +49,25 @@ describe('mapa e cotação na interface', () => {
   expect(create?.body.destination.state).toBe('SC'); expect(create?.body.destination.latitude).toBe(-25.5); expect(create?.body.destination.longitude).toBe(-48.75)
   w.unmount()
  })
+ it('reabre um pedido cotado com o mesmo snapshot, sem pedir outro cálculo', async () => {
+  const calls = fake()
+  const w = mount(App)
+  try {
+   await flushPromises(); await login(w)
+   await w.get('tbody button').trigger('click'); await flushPromises()
+   await w.findAll('button').find(button => button.text() === 'Cotar frete')!.trigger('click')
+   await flushPromises()
+   expect(w.text()).toContain(quote.quoteId)
+   await w.findAll('button').find(button => button.text().includes('Voltar aos pedidos'))!.trigger('click')
+   await flushPromises()
+   await w.get('tbody button').trigger('click'); await flushPromises()
+   expect(w.text()).toContain(quote.quoteId)
+   expect(calls.filter(call => call.path.endsWith('/freight-quote')).map(call => call.body)).toEqual([{}, undefined])
+  } finally { w.unmount() }
+ })
  it('identifica cotação com distância simulada', async () => {
   fake(); const w=mount(App); await flushPromises(); await login(w); await w.get('tbody button').trigger('click'); await flushPromises()
-  await w.findAll('button').find(b=>b.text()==='Consultar cotação de frete')!.trigger('click'); await flushPromises()
+  await w.findAll('button').find(b=>b.text()==='Cotar frete')!.trigger('click'); await flushPromises()
   expect(w.text()).toContain('Distância simulada para desenvolvimento'); expect(w.text()).not.toContain('FAKE'); expect(w.text()).toContain('30.00'); w.unmount()
  })
 })
@@ -85,12 +102,12 @@ describe('isolamento da cotação por pedido', () => {
   orderFlow(); const w = mount(App)
   try {
    await flushPromises(); await login(w); await w.get('tbody button').trigger('click'); await flushPromises()
-   await w.findAll('button').find(b => b.text() === 'Consultar cotação de frete')!.trigger('click'); await flushPromises()
+   await w.findAll('button').find(b => b.text() === 'Cotar frete')!.trigger('click'); await flushPromises()
    expect(w.text()).toContain(quote.quoteId); expect(w.text()).toContain('30.00')
    await createAndConfirmSecond(w)
    expect(w.text()).toContain('Pedido B'); expect(w.text()).toContain('Não cotado')
    expect(w.text()).not.toContain(quote.quoteId); expect(w.text()).not.toContain('Snapshot da cotação'); expect(w.text()).not.toContain('30.00')
-   await w.findAll('button').find(b => b.text() === 'Consultar cotação de frete')!.trigger('click'); await flushPromises()
+   await w.findAll('button').find(b => b.text() === 'Cotar frete')!.trigger('click'); await flushPromises()
    expect(w.text()).toContain(secondQuote.quoteId); expect(w.text()).toContain('91.23'); expect(w.text()).not.toContain(quote.quoteId)
   } finally { w.unmount() }
  })
@@ -99,7 +116,7 @@ describe('isolamento da cotação por pedido', () => {
   try {
    await flushPromises(); await login(w); await w.get('tbody button').trigger('click'); await flushPromises()
    await createAndConfirmSecond(w)
-   await w.findAll('button').find(b => b.text() === 'Consultar cotação de frete')!.trigger('click'); await flushPromises()
+   await w.findAll('button').find(b => b.text() === 'Cotar frete')!.trigger('click'); await flushPromises()
    expect(w.text()).toContain('Não cotado'); expect(w.text()).not.toContain(quote.quoteId); expect(w.text()).not.toContain('Snapshot da cotação')
    expect(w.get('[role=alert]').text()).toContain('não corresponde ao pedido selecionado')
   } finally { w.unmount() }

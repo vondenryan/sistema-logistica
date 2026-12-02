@@ -9,7 +9,17 @@ const routeId = ref(''); const route = ref<RouteSnapshot | null>(null); const se
 const distance = ref(''); const busy = ref(false); const error = ref(''); const notice = ref('')
 let operationVersion = 0; let disposed = false
 onBeforeUnmount(() => { disposed = true; operationVersion++ })
-async function run(fn: () => Promise<void>) { const operation = ++operationVersion; busy.value = true; error.value = ''; notice.value = ''; try { await fn() } catch (e) { if (!disposed && operation === operationVersion) { if (e instanceof ApiError && e.problem.status === 401) emit('expired'); error.value = e instanceof Error ? e.message : 'Não foi possível concluir a operação.' } } finally { if (!disposed && operation === operationVersion) busy.value = false } }
+function routeError(error: unknown) {
+  if (error instanceof ApiError) {
+    const pending = error.problem.details?.find(detail => detail.reason === 'DELIVERY_PENDING')
+    if (pending) return `Conclua a entrega do pedido ${pending.field.slice('orders.'.length)} no Painel do Motorista antes de concluir a rota.`
+    if (error.problem.details?.some(detail => detail.reason === 'ROUTE_NOT_IN_PROGRESS')) {
+      return 'Inicie a rota antes de tentar concluí-la.'
+    }
+  }
+  return error instanceof Error ? error.message : 'Não foi possível concluir a operação.'
+}
+async function run(fn: () => Promise<void>) { const operation = ++operationVersion; busy.value = true; error.value = ''; notice.value = ''; try { await fn() } catch (e) { if (!disposed && operation === operationVersion) { if (e instanceof ApiError && e.problem.status === 401) emit('expired'); error.value = routeError(e) } } finally { if (!disposed && operation === operationVersion) busy.value = false } }
 async function load(n = page.value) { await run(async () => { const p = await props.api.list(n); page.value = n; orders.value = p.items; total.value = p.totalItems }) }
 if (canEdit.value) void load()
 function toggle(o: Order, checked: boolean) { distance.value = ''; notice.value = '';  if (!checked) { chosen.value = chosen.value.filter(x => x.orderId !== o.orderId); return } if (chosen.value.length >= 10) { error.value = 'Selecione no máximo 10 pedidos.'; return } if (chosen.value.length && (chosen.value[0].originId !== o.originId || chosen.value[0].storeId !== o.storeId)) { error.value = 'Os pedidos devem ter a mesma origem e loja.'; return } error.value = ''; chosen.value.push(o) }

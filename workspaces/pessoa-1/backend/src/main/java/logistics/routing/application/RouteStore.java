@@ -8,6 +8,8 @@ public interface RouteStore {
 
   RouteSnapshot get(UUID id, boolean lock);
 
+  Optional<UUID> findRouteIdByOrderId(UUID orderId);
+
   void reorder(UUID id, List<UUID> ids);
 
   void assign(UUID id, AssignmentSnapshot assignment);

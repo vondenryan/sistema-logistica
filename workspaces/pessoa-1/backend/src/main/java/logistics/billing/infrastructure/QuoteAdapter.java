@@ -109,7 +109,15 @@ class QuoteController {
   @PostMapping("/{id}/freight-quote")
   QuoteView quote(@PathVariable UUID id, @RequestBody Map<String, Object> body) {
     if (!body.isEmpty()) throw new ContractException("VALIDATION_ERROR");
-    var q = service.quote(id);
+    return view(service.quote(id));
+  }
+
+  @GetMapping("/{id}/freight-quote")
+  QuoteView existingQuote(@PathVariable UUID id) {
+    return view(service.existingQuote(id));
+  }
+
+  private QuoteView view(QuoteStore.Quote q) {
     return new QuoteView(
         q.quoteId(),
         q.orderId(),

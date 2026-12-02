@@ -159,12 +159,27 @@ def lifecycle():
     assert hidden["details"] == []
 
     order = create_order(recipient)
-    _, freight = request(f"/orders/{order['orderId']}/freight-quote", token=operator, body={})
+    order_path = f"/orders/{order['orderId']}"
+    quote_path = order_path + "/freight-quote"
+    request(quote_path, token=operator, statuses=(404,), code="NOT_FOUND")
+    _, freight = request(quote_path, token=operator, body={})
+    assert request(quote_path, token=operator)[1] == freight
+    assert request(quote_path, token=operator, body={})[1] == freight
+    request(quote_path, token=other_store, statuses=(404,), code="NOT_FOUND")
+    assert request(order_path + "/route", token=operator)[1].get("routeId") is None
     route = make_route(order)
+    link = request(order_path + "/route", token=operator)[1]
+    assert link["routeId"] == route.rsplit("/", 1)[1]
+    request(order_path + "/route", token=other_store, statuses=(403,), code="FORBIDDEN")
     reservation = assign(route)
     assert assign(route) == reservation
     request(route + "/start", token=operator, body={})
-    request(route + "/complete", token=operator, body={}, statuses=(422,), code="PRECONDITION_FAILED")
+    _, blocked = request(route + "/complete", token=operator, body={}, statuses=(422,),
+                         code="PRECONDITION_FAILED")
+    assert blocked["details"] == [
+        {"field": f"orders.{order['orderId']}", "reason": "DELIVERY_PENDING"}
+    ]
+    assert request(route, token=operator)[1]["status"] == "IN_PROGRESS"
     _, mine = request("/deliveries/my", token=driver)
     assert mine["totalItems"] == 1 and mine["items"][0]["orderId"] == order["orderId"]
     path = f"/deliveries/{mine['items'][0]['deliveryId']}"
@@ -193,6 +208,8 @@ def lifecycle():
     request(route + "/complete", token=other_store, body={}, statuses=(403,), code="FORBIDDEN")
     _, completed = request(route + "/complete", token=operator, body={})
     assert completed["status"] == "COMPLETED"
+    assert request(order_path + "/route", token=operator)[1] == link
+    assert request(quote_path, token=operator)[1] == freight
     assert request(route + "/complete", token=operator, body={})[1] == completed
     contenders = [make_route(create_order()) for _ in range(2)]
 
