@@ -39,6 +39,16 @@ describe('Sprint 2 HTTP v1', () => {
   expect(typeof quote.amount).toBe('string'); expect(typeof quote.distanceKm).toBe('string')
  })
  it('preserva ProblemDetail de tarifa ausente', async () => { vi.stubGlobal('fetch',vi.fn(async () => new Response(JSON.stringify({...problem,status:422,code:'PRECONDITION_FAILED',detail:'Tarifa não configurada'}),{status:422}))); await expect(new Api(()=>'x').quote(orderId)).rejects.toBeInstanceOf(ApiError) })
+ it.each([
+  [422, 'OSRM_NO_ROUTE', 'não encontrou um trajeto'],
+  [422, 'OSRM_NO_SEGMENT', 'não encontrou uma via'],
+  [502, 'OSRM_INVALID_RESPONSE', 'resposta inválida'],
+  [503, 'OSRM_UNAVAILABLE', 'está indisponível'],
+ ])('explica a falha do cálculo de distância (%i, %s)', async (status, reason, message) => {
+  const problem = { status, detail: 'Falha', details: [{ field: 'routingProvider', reason }] }
+  vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify(problem), { status })))
+  await expect(new Api(() => 'x').quote(orderId)).rejects.toThrow(message)
+ })
  it('permite criar após falha da sugestão', async () => { const calls=fake(); const w=mount(RoutesView,{props:{api:new Api(()=>'x'),role:'OPERATOR'}}); await flushPromises(); await w.get('input[type=checkbox]').setValue(true); await w.findAll('button').find(b=>b.text()==='Sugerir ordem')!.trigger('click'); await flushPromises(); expect(w.get('[role=alert]').text()).toContain('Roteamento indisponível'); await w.findAll('button').find(b=>b.text()==='Criar rota')!.trigger('click'); await flushPromises(); expect(calls.find(c=>c.method==='POST' && c.path==='/api/v1/routes')?.body).toEqual({originId,orderIds:[orderId]}); expect(w.text()).toContain('Rota criada') })
  it('reabre uma rota cadastrada ao voltar à tela sem digitar o UUID', async () => {
   const calls = fake()

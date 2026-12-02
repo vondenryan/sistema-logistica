@@ -119,8 +119,10 @@ def lifecycle():
             "items": [{"description": "Carga fictícia", "quantity": 1, "unitWeightKg": "3000.000"}],
         }
 
-    def create_order(email=None):
+    def create_order(email=None, destination_coordinates=None):
         payload = order_payload(email)
+        if destination_coordinates is not None:
+            payload["destination"].update(destination_coordinates)
         _, order = request("/orders", token=operator, statuses=(201,), body=payload)
         _, updated = request(f"/orders/{order['orderId']}", token=operator, method="PATCH",
                              body={**payload, "recipientName": "Cliente atualizado"})
@@ -157,6 +159,13 @@ def lifecycle():
     _, hidden = request("/orders", token=other_store, body=order_payload(),
                         statuses=(404,), code="NOT_FOUND")
     assert hidden["details"] == []
+
+    unreachable = create_order(destination_coordinates={"latitude": 0, "longitude": 0})
+    unreachable_quote = f"/orders/{unreachable['orderId']}/freight-quote"
+    _, blocked_quote = request(unreachable_quote, token=operator, body={},
+                               statuses=(422,), code="PRECONDITION_FAILED")
+    assert blocked_quote["details"] == [{"field": "coordinates", "reason": "OSRM_NO_SEGMENT"}]
+    request(unreachable_quote, token=operator, statuses=(404,), code="NOT_FOUND")
 
     order = create_order(recipient)
     order_path = f"/orders/{order['orderId']}"

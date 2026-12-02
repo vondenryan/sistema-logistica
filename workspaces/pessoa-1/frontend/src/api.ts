@@ -15,7 +15,19 @@ export function requireUuid(value: string, label: string): string {
   }
   return id
 }
-export class ApiError extends Error { constructor(public problem: ProblemDetail) { super(problem.detail || problem.title) } }
+const routingErrors: Record<string, string> = {
+  OSRM_NO_ROUTE: 'O serviço de rotas não encontrou um trajeto de carro entre a origem e o destino. Confira as coordenadas dos dois pontos.',
+  OSRM_NO_SEGMENT: 'O serviço de rotas não encontrou uma via para a origem ou o destino. Confira as coordenadas e selecione um ponto próximo a uma rua.',
+  OSRM_INVALID_RESPONSE: 'O serviço de rotas devolveu uma resposta inválida. Confira a URL do OSRM configurada no servidor.',
+  OSRM_UNAVAILABLE: 'O serviço de rotas está indisponível. Tente novamente ou verifique a conexão do servidor com o OSRM.',
+}
+
+export class ApiError extends Error {
+  constructor(public problem: ProblemDetail) {
+    const routingMessage = problem.details?.map(detail => routingErrors[detail.reason]).find(Boolean)
+    super(routingMessage || problem.detail || problem.title)
+  }
+}
 export class Api {
   constructor(private token: () => string | null) {}
   private async request<T>(path: string, method = 'GET', body?: unknown): Promise<T> {

@@ -8,6 +8,9 @@ import contracts.v1.*;
 import java.math.BigDecimal;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.Test;
 
 class OsrmRoutingProviderTest {
@@ -17,6 +20,7 @@ class OsrmRoutingProviderTest {
     var status = new java.util.concurrent.atomic.AtomicInteger(200);
     var oversized = new java.util.concurrent.atomic.AtomicBoolean(false);
     var malformed = new java.util.concurrent.atomic.AtomicBoolean(false);
+    var code = new AtomicReference<>("Ok");
     server.createContext(
         "/route/v1/driving/",
         e -> {
@@ -25,7 +29,7 @@ class OsrmRoutingProviderTest {
                       ? "x".repeat(100001)
                       : malformed.get()
                           ? "not-json"
-                          : "{\"code\":\"Ok\",\"routes\":[{\"distance\":12345}]}")
+                          : "{\"code\":\"" + code.get() + "\",\"routes\":[{\"distance\":12345}]}")
                   .getBytes(StandardCharsets.UTF_8);
           e.sendResponseHeaders(status.get(), body.length);
           try (var out = e.getResponseBody()) {
@@ -48,6 +52,22 @@ class OsrmRoutingProviderTest {
               new BigDecimal("-26"),
               new BigDecimal("-49"));
       assertThat(p.roadDistanceKm(address, address)).isEqualByComparingTo("12.345");
+      status.set(400);
+      for (var reason :
+          Map.of("NoRoute", "OSRM_NO_ROUTE", "NoSegment", "OSRM_NO_SEGMENT").entrySet()) {
+        code.set(reason.getKey());
+        assertThatThrownBy(() -> p.roadDistanceKm(address, address))
+            .isInstanceOfSatisfying(
+                ContractException.class,
+                exception -> {
+                  assertThat(exception.code()).isEqualTo("PRECONDITION_FAILED");
+                  assertThat(exception.details())
+                      .isEqualTo(
+                          List.of(Map.of("field", "coordinates", "reason", reason.getValue())));
+                });
+      }
+      status.set(200);
+      code.set("Ok");
       malformed.set(true);
       assertThatThrownBy(() -> p.roadDistanceKm(address, address))
           .isInstanceOf(ContractException.class)
