@@ -41,6 +41,10 @@ public class RouteService implements RouteSnapshotPort {
 
   public record Suggestion(UUID originId, List<UUID> orderedOrderIds, String estimatedDistanceKm) {}
 
+  public record RouteSummary(UUID routeId, RouteStatus status) {}
+
+  public record RoutePage(List<RouteSummary> items, boolean hasNext) {}
+
   private void operator() {
     var r = actors.requireActor().role();
     if (r != Role.ADMIN && r != Role.OPERATOR) throw new ContractException("FORBIDDEN");
@@ -115,6 +119,13 @@ public class RouteService implements RouteSnapshotPort {
     if (actor.role() == Role.DRIVER && !Objects.equals(actor.driverId(), route.driverId()))
       throw new ContractException("NOT_FOUND");
     return route;
+  }
+
+  public RoutePage list(int page, int size) {
+    operator();
+    if (page < 0 || size < 1 || size > 100) throw new ContractException("VALIDATION_ERROR");
+    var rows = store.list((long) page * size, size + 1);
+    return new RoutePage(rows.subList(0, Math.min(size, rows.size())), rows.size() > size);
   }
 
   public RouteSnapshot getById(UUID id) {

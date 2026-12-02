@@ -84,6 +84,25 @@ class RouteAdapter implements RouteStore, DriverRouteLookupPort {
         .findFirst();
   }
 
+  @Override
+  public List<RouteService.RouteSummary> list(long offset, int limit) {
+    return db.query(
+        """
+        SELECT id, status
+        FROM routing.routes
+        ORDER BY CASE status WHEN 'IN_PROGRESS' THEN 0 WHEN 'ASSIGNED' THEN 1
+                   WHEN 'PLANNED' THEN 2 ELSE 3 END,
+                 started_at DESC NULLS LAST, id
+        LIMIT ? OFFSET ?
+        """,
+        (row, index) ->
+            new RouteService.RouteSummary(
+                row.getObject("id", UUID.class),
+                RouteStatus.valueOf(row.getString("status"))),
+        limit,
+        offset);
+  }
+
   public void reorder(UUID id, List<UUID> ids) {
     db.update("UPDATE routing.route_stops SET position=-position-1 WHERE route_id=?", id);
     for (int i = 0; i < ids.size(); i++)
@@ -196,6 +215,12 @@ class RouteController {
   @GetMapping("/{id}")
   RouteSnapshot get(@PathVariable UUID id) {
     return service.get(id);
+  }
+
+  @GetMapping
+  RouteService.RoutePage list(
+      @RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "20") int size) {
+    return service.list(page, size);
   }
 
   @PostMapping("/{id}/assign")

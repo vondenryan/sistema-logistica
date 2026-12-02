@@ -10,14 +10,16 @@ const quote = { quoteId:'88888888-8888-4888-8888-888888888888', orderId, distanc
 const problem = { type:'https://example.invalid/problems/dependency-unavailable', title:'Indisponível', status:503, detail:'Roteamento indisponível', code:'DEPENDENCY_UNAVAILABLE', details:[] }
 function fake() {
  const calls: {path:string; method:string; body:unknown}[] = []
+ let routeExists = false
  vi.stubGlobal('fetch', vi.fn(async (url: string, init: RequestInit) => {
   const path = String(url), method = init.method || 'GET', body = init.body ? JSON.parse(String(init.body)) : undefined
   calls.push({path, method, body})
   let data: unknown = route, status = 200
   if (path.includes('/orders?')) data = {items:[order], page:0, size:20, totalItems:1}
+  else if (path.includes('/routes?page=')) data = { items: routeExists ? [{routeId, status:'PLANNED'}] : [], hasNext: false }
   else if (path.endsWith('/freight-quote')) data = quote
   else if (path.endsWith('/suggest')) {data = problem; status = 503}
-  else if (path.endsWith('/routes') && method === 'POST') status = 201
+  else if (path.endsWith('/routes') && method === 'POST') { routeExists = true; status = 201 }
   else if (path.endsWith('/assign')) data = {...route,status:'ASSIGNED',driverId:'driver',vehicleId:'vehicle'}
   else if (path.endsWith('/start')) data = {...route,status:'IN_PROGRESS',driverId:'driver',vehicleId:'vehicle',startedAt:'2026-11-14T12:00:00.000Z'}
   return new Response(JSON.stringify(data),{status,headers:{'Content-Type':status >= 400 ? 'application/problem+json':'application/json'}})
@@ -37,7 +39,28 @@ describe('Sprint 2 HTTP v1', () => {
   expect(typeof quote.amount).toBe('string'); expect(typeof quote.distanceKm).toBe('string')
  })
  it('preserva ProblemDetail de tarifa ausente', async () => { vi.stubGlobal('fetch',vi.fn(async () => new Response(JSON.stringify({...problem,status:422,code:'PRECONDITION_FAILED',detail:'Tarifa não configurada'}),{status:422}))); await expect(new Api(()=>'x').quote(orderId)).rejects.toBeInstanceOf(ApiError) })
- it('permite criar após falha da sugestão', async () => { const calls=fake(); const w=mount(RoutesView,{props:{api:new Api(()=>'x'),role:'OPERATOR'}}); await flushPromises(); await w.get('input[type=checkbox]').setValue(true); await w.findAll('button').find(b=>b.text()==='Sugerir ordem')!.trigger('click'); await flushPromises(); expect(w.get('[role=alert]').text()).toContain('Roteamento indisponível'); await w.findAll('button').find(b=>b.text()==='Criar rota')!.trigger('click'); await flushPromises(); expect(calls.at(-1)?.body).toEqual({originId,orderIds:[orderId]}); expect(w.text()).toContain('Rota criada') })
+ it('permite criar após falha da sugestão', async () => { const calls=fake(); const w=mount(RoutesView,{props:{api:new Api(()=>'x'),role:'OPERATOR'}}); await flushPromises(); await w.get('input[type=checkbox]').setValue(true); await w.findAll('button').find(b=>b.text()==='Sugerir ordem')!.trigger('click'); await flushPromises(); expect(w.get('[role=alert]').text()).toContain('Roteamento indisponível'); await w.findAll('button').find(b=>b.text()==='Criar rota')!.trigger('click'); await flushPromises(); expect(calls.find(c=>c.method==='POST' && c.path==='/api/v1/routes')?.body).toEqual({originId,orderIds:[orderId]}); expect(w.text()).toContain('Rota criada') })
+ it('reabre uma rota cadastrada ao voltar à tela sem digitar o UUID', async () => {
+  const calls = fake()
+  const api = new Api(() => 'x')
+  const first = mount(RoutesView, { props: { api, role: 'OPERATOR' } })
+  await flushPromises()
+  await first.get('input[type=checkbox]').setValue(true)
+  await first.findAll('button').find(button => button.text() === 'Criar rota')!.trigger('click')
+  await flushPromises()
+  first.unmount()
+
+  const reopened = mount(RoutesView, { props: { api, role: 'OPERATOR' } })
+  await flushPromises()
+  const row = reopened.get('tbody tr')
+  expect(row.text()).toContain(routeId)
+  expect(row.text()).toContain('Planejada')
+  await row.get('button').trigger('click')
+  await flushPromises()
+  expect(reopened.text()).toContain('Rota ' + routeId)
+  expect(calls.at(-1)?.path).toBe('/api/v1/routes/' + routeId)
+  reopened.unmount()
+ })
  it('atribui e inicia rota e bloqueia edição após o início', async () => {
   const calls=fake(); const w=mount(RoutesView,{props:{api:new Api(()=>'x'),role:'OPERATOR'}}); await flushPromises()
   await w.get('input[type=checkbox]').setValue(true); await w.findAll('button').find(b=>b.text()==='Criar rota')!.trigger('click'); await flushPromises()
@@ -45,7 +68,7 @@ describe('Sprint 2 HTTP v1', () => {
   expect(w.text()).toContain('Status: ASSIGNED'); expect(w.text()).toContain('Motorista: driver'); expect(w.text()).toContain('Veículo: vehicle')
   await w.findAll('button').find(b=>b.text()==='Iniciar rota')!.trigger('click'); await flushPromises()
   expect(w.text()).toContain('Status: IN_PROGRESS'); expect(w.text()).not.toContain('Salvar ordem'); expect(w.text()).not.toContain('Iniciar rota')
-  expect(calls.slice(-2).map(c=>[c.path,c.body])).toEqual([[`/api/v1/routes/${routeId}/assign`,{}],[`/api/v1/routes/${routeId}/start`,{}]])
+  expect(calls.filter(c=>c.method==='POST').slice(-2).map(c=>[c.path,c.body])).toEqual([[`/api/v1/routes/${routeId}/assign`,{}],[`/api/v1/routes/${routeId}/start`,{}]])
  })
  it('motorista consulta somente por ID sem listar pedidos nem mostrar comandos', async () => { const calls=fake(); const w=mount(RoutesView,{props:{api:new Api(()=>'x'),role:'DRIVER'}}); await w.get('input').setValue(routeId); await w.get('form').trigger('submit'); await flushPromises(); expect(calls.map(c=>c.path)).toEqual([`/api/v1/routes/${routeId}`]); expect(w.text()).not.toContain('Criar rota'); expect(w.text()).not.toContain('Salvar ordem') })
 })

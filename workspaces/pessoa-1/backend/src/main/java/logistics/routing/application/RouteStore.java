@@ -8,6 +8,8 @@ public interface RouteStore {
 
   RouteSnapshot get(UUID id, boolean lock);
 
+  List<RouteService.RouteSummary> list(long offset, int limit);
+
   Optional<UUID> findRouteIdByOrderId(UUID orderId);
 
   void reorder(UUID id, List<UUID> ids);

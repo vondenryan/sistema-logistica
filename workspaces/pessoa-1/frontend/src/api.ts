@@ -42,6 +42,7 @@ export class Api {
   quote(id: string) { return this.request<FreightQuote>(`/orders/${encodeURIComponent(id)}/freight-quote`, 'POST', {}) }
   suggest(originId: string, orderIds: string[]) { return this.request<Suggestion>('/routes/suggest', 'POST', { originId, orderIds }) }
   createRoute(originId: string, orderIds: string[]) { return this.request<RouteSnapshot>('/routes', 'POST', { originId, orderIds }) }
+  listRoutes(page = 0) { return this.request<{ items: RouteSummary[]; hasNext: boolean }>(`/routes?page=${page}`) }
   getRoute(id: string) { return this.request<RouteSnapshot>(`/routes/${requireUuid(id, 'a rota')}`) }
   assignRoute(id: string) { return this.request<RouteSnapshot>(`/routes/${encodeURIComponent(id)}/assign`, 'POST', {}) }
   completeRoute(id: string) { return this.request<RouteSnapshot>(`/routes/${encodeURIComponent(id)}/complete`, 'POST', {}) }
@@ -53,4 +54,5 @@ export class Api {
 export interface FreightQuote { quoteId: string; orderId: string; distanceKm: string; tariffPerKm: string; amount: string; currency: 'BRL'; calculatedAt: string; source: string }
 export type RouteStatus = 'PLANNED' | 'ASSIGNED' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED'
 export interface RouteSnapshot { routeId: string; storeId: string; originId: string; status: RouteStatus; orderIds: string[]; driverId: string | null; vehicleId: string | null; startedAt: string | null }
+export type RouteSummary = Pick<RouteSnapshot, 'routeId' | 'status'>
 export interface Suggestion { originId: string; orderedOrderIds: string[]; estimatedDistanceKm: string }

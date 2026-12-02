@@ -170,6 +170,9 @@ def lifecycle():
     route = make_route(order)
     link = request(order_path + "/route", token=operator)[1]
     assert link["routeId"] == route.rsplit("/", 1)[1]
+    request("/routes", token=other_store, statuses=(403,), code="FORBIDDEN")
+    request("/routes", token=driver, statuses=(403,), code="FORBIDDEN")
+    request("/routes?page=-1", token=operator, statuses=(400,), code="VALIDATION_ERROR")
     request(order_path + "/route", token=other_store, statuses=(403,), code="FORBIDDEN")
     reservation = assign(route)
     assert assign(route) == reservation
@@ -180,6 +183,8 @@ def lifecycle():
         {"field": f"orders.{order['orderId']}", "reason": "DELIVERY_PENDING"}
     ]
     assert request(route, token=operator)[1]["status"] == "IN_PROGRESS"
+    _, listed = request("/routes?size=1", token=operator)
+    assert listed["items"][0] == {"routeId": link["routeId"], "status": "IN_PROGRESS"}
     _, mine = request("/deliveries/my", token=driver)
     assert mine["totalItems"] == 1 and mine["items"][0]["orderId"] == order["orderId"]
     path = f"/deliveries/{mine['items'][0]['deliveryId']}"
@@ -212,6 +217,17 @@ def lifecycle():
     assert request(quote_path, token=operator)[1] == freight
     assert request(route + "/complete", token=operator, body={})[1] == completed
     contenders = [make_route(create_order()) for _ in range(2)]
+    _, first_page = request("/routes?size=1", token=operator)
+    _, second_page = request("/routes?page=1&size=1", token=operator)
+    assert first_page["hasNext"] and second_page["hasNext"]
+    assert {first_page["items"][0]["routeId"], second_page["items"][0]["routeId"]} == {
+        candidate.rsplit("/", 1)[1] for candidate in contenders
+    }
+    _, third_page = request("/routes?page=2&size=1", token=operator)
+    assert third_page == {
+        "items": [{"routeId": link["routeId"], "status": "COMPLETED"}],
+        "hasNext": False,
+    }
 
     def reserve(path):
         return request(path + "/assign", token=operator, body={}, statuses=(200, 409))
