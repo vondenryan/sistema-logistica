@@ -1,5 +1,6 @@
 """Check navigation, authentication and reload in a real browser."""
 import os
+from uuid import uuid4
 from playwright.sync_api import expect, sync_playwright
 
 base = os.environ["P2_SMOKE_URL"]
@@ -24,6 +25,17 @@ with sync_playwright() as playwright:
     page.get_by_role("link", name="Módulos", exact=True).click()
     page.get_by_role("link", name="Parceiros e frota").click()
     login(page, "operator")
+    page.get_by_role("button", name="Cadastrar loja", exact=True).click()
+    name = f"Loja Chromium {uuid4()}"
+    page.get_by_label("Nome da loja", exact=True).fill(name)
+    with page.expect_response(lambda result: result.url == base + "/api/v1/stores"
+                              and result.request.method == "POST") as saved:
+        page.get_by_role("button", name="Salvar", exact=True).click()
+    assert saved.value.status == 201
+    store = saved.value.json()
+    assert store["name"] == name and store["active"]
+    expect(page.get_by_text(f"Loja criada. UUID: {store['id']}", exact=True)).to_be_visible()
+    expect(page.get_by_role("row").filter(has_text=store["id"])).to_contain_text(name)
     page.get_by_role("link", name="Veículos", exact=True).click()
     page.reload()
     expect(page.get_by_role("heading", name="Veículos", exact=True)).to_be_visible()

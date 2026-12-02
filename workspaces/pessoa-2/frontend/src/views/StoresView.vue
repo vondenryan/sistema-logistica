@@ -136,8 +136,8 @@ async function saveStore() {
       await api.patchStore(editingStore.value.id, { name: formName.value })
       statusMessage.value = 'Loja atualizada.'
     } else {
-      await api.createStore(formName.value)
-      statusMessage.value = 'Loja criada.'
+      const created = await api.createStore(formName.value.trim())
+      statusMessage.value = `Loja criada. UUID: ${created.id}`
     }
     closeForm()
     await loadStores()

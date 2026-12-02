@@ -62,7 +62,16 @@ def register():
     def create(path, body):
         return request(path, token=operator, statuses=(201,), body=body)[1]
 
-    store = create("/stores", {"name": f"Loja integrada {uuid4()}", "active": True})
+    store_name = f"Loja integrada {uuid4()}"
+    request("/stores", body={"name": store_name, "active": True},
+            statuses=(401,), code="UNAUTHENTICATED")
+    request("/stores", token=other_store, body={"name": store_name, "active": True},
+            statuses=(403,), code="FORBIDDEN")
+    store = create("/stores", {"name": f"  {store_name}  ", "active": True})
+    assert store["name"] == store_name and store["active"]
+    assert request(f"/stores/{store['id']}", token=operator)[1] == store
+    request("/stores", token=operator, body={"name": store_name.upper(), "active": True},
+            statuses=(409,), code="CONFLICT")
     _, reference = request(f"/origins/{p2['ORIGIN']}", token=operator)
     origin = create("/origins", {
         "storeId": store["id"], "type": "STORE", "address": reference["address"], "active": True,
