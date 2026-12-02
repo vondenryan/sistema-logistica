@@ -101,14 +101,17 @@ def lifecycle():
     state = json.loads(Path(os.environ["INTEGRATION_FIXTURE_FILE"]).read_text())
     recipient = f"cliente-{uuid4().hex}@example.invalid"
 
-    def create_order(email=None):
-        payload = {
+    def order_payload(email=None):
+        return {
             "storeId": state["store"], "originId": state["origin"],
             "destination": {"line1": "Rua Destino, 12", "city": "Cidade Fictícia",
                             "state": "SC", "country": "BR", "latitude": -26.49, "longitude": -49.08},
             "recipientName": "Cliente de teste", "recipientEmail": email,
             "items": [{"description": "Carga fictícia", "quantity": 1, "unitWeightKg": "3000.000"}],
         }
+
+    def create_order(email=None):
+        payload = order_payload(email)
         _, order = request("/orders", token=operator, statuses=(201,), body=payload)
         _, updated = request(f"/orders/{order['orderId']}", token=operator, method="PATCH",
                              body={**payload, "recipientName": "Cliente atualizado"})
@@ -132,6 +135,19 @@ def lifecycle():
     _, rejected = request("/orders", token=operator, body={"originId": "not-a-uuid"},
                           statuses=(400,), code="VALIDATION_ERROR")
     assert rejected["details"] == [{"field": "originId", "reason": "INVALID_VALUE"}]
+
+    for overrides, field, reason in (
+        ({"storeId": str(uuid4())}, "storeId", "STORE_NOT_FOUND"),
+        ({"originId": str(uuid4())}, "originId", "ORIGIN_NOT_FOUND_FOR_STORE"),
+        ({"originId": p2["ORIGIN"]}, "originId", "ORIGIN_NOT_FOUND_FOR_STORE"),
+    ):
+        _, problem = request("/orders", token=operator, body={**order_payload(), **overrides},
+                             statuses=(404,), code="NOT_FOUND")
+        assert problem["details"] == [{"field": field, "reason": reason}]
+
+    _, hidden = request("/orders", token=other_store, body=order_payload(),
+                        statuses=(404,), code="NOT_FOUND")
+    assert hidden["details"] == []
 
     order = create_order(recipient)
     _, freight = request(f"/orders/{order['orderId']}/freight-quote", token=operator, body={})

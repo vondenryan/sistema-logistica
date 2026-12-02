@@ -444,7 +444,10 @@ function emptyAddress(): OriginAddressForm {
                 <small class="record-id">UUID <code>{{ origin.id }}</code></small>
               </td>
               <td>{{ origin.address.line1 }}, {{ origin.address.city }} - {{ origin.address.state }}</td>
-              <td>{{ stores.find((store) => store.id === origin.storeId)?.name ?? origin.storeId }}</td>
+              <td>
+                {{ stores.find((store) => store.id === origin.storeId)?.name ?? 'Loja vinculada' }}
+                <small class="record-id">UUID da loja <code>{{ origin.storeId }}</code></small>
+              </td>
               <td>{{ origin.active ? 'Ativa' : 'Inativa' }}</td>
               <td v-if="canManage">
                 <div class="row-actions">

@@ -14,7 +14,13 @@ watch(() => state.actor, () => { orders.value = []; selected.value = null; quote
 const allowed = computed(() => state.actor && ['ADMIN','OPERATOR','STORE'].includes(state.actor.role))
 const blank = (): OrderInput => ({ storeId: state.actor?.role === 'STORE' ? state.actor.storeId || '' : '', originId: '', destination: { line1:'', line2:null, city:'', state:'', country:'BR' }, recipientName:'', items:[{description:'', quantity:1, unitWeightKg:''}] })
 const form = reactive<OrderInput>(blank())
-function message(e: unknown) { if (e instanceof ApiError) { if (e.problem.status === 401 && state.token) session.logout(); const fields = (e.problem.details || []).map(d => `${d.field}: ${d.reason}`).join('; '); return [e.problem.detail || e.problem.title, fields, e.problem.traceId ? `Referência: ${e.problem.traceId}` : ''].filter(Boolean).join(' · ') } return e instanceof Error ? e.message : 'Não foi possível concluir a operação.' }
+const fieldMessages: Record<string, string> = {
+  STORE_NOT_FOUND: 'A loja informada não foi encontrada. Use o UUID exibido na lista de Lojas.',
+  ORIGIN_NOT_FOUND_FOR_STORE: 'A origem não foi encontrada para a loja informada. Copie o UUID de uma origem vinculada a essa loja.',
+  STORE_INACTIVE: 'A loja informada está inativa.',
+  ORIGIN_INACTIVE: 'A origem informada está inativa.',
+}
+function message(e: unknown) { if (e instanceof ApiError) { if (e.problem.status === 401 && state.token) session.logout(); const fields = (e.problem.details || []).map(d => fieldMessages[d.reason] ?? `${d.field}: ${d.reason}`).join(' · '); return [e.problem.detail || e.problem.title, fields, e.problem.traceId ? `Referência: ${e.problem.traceId}` : ''].filter(Boolean).join(' · ') } return e instanceof Error ? e.message : 'Não foi possível concluir a operação.' }
 async function run(fn: () => Promise<void>) { const actor = state.actor, token = state.token, version = contextVersion, operation = ++operationVersion; busy.value = true; error.value = ''; notice.value = ''; try { await fn() } catch (e) { if (operation === operationVersion && version === contextVersion && (!actor || (state.actor === actor && state.token === token))) error.value = message(e) } finally { if (operation === operationVersion) busy.value = false } }
 function activeRequest() { const actor = state.actor, token = state.token, version = contextVersion; return () => !!actor && state.actor === actor && state.token === token && version === contextVersion }
 async function load() { await run(async () => { const active = activeRequest(); const result = await api.list(page.value); if (!active()) return; orders.value = result.items; total.value = result.totalItems; view.value = 'list' }) }
