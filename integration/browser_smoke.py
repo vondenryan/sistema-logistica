@@ -59,6 +59,23 @@ with sync_playwright() as playwright:
     assert store["name"] == name and store["active"]
     expect(page.get_by_text(f"Loja criada. UUID: {store['id']}", exact=True)).to_be_visible()
     expect(page.get_by_role("row").filter(has_text=store["id"])).to_contain_text(name)
+    page.get_by_role("link", name="Origens", exact=True).click()
+    page.get_by_role("button", name="Cadastrar origem", exact=True).click()
+    page.get_by_label("Loja vinculada").select_option(store["id"])
+    page.get_by_label("Endereço — linha 1").fill("Rua Exemplo, 100")
+    page.get_by_label("Cidade", exact=True).fill("Jaraguá do Sul")
+    page.get_by_label("UF", exact=True).fill("SC")
+    page.get_by_label("CEP", exact=True).fill(" 01234567 ")
+    page.get_by_label("Latitude", exact=True).fill("-26,48")
+    page.get_by_label("Longitude", exact=True).fill("-49.07")
+    with page.expect_response(lambda result: result.url == base + "/api/v1/origins"
+                              and result.request.method == "POST") as saved_origin:
+        page.get_by_role("button", name="Salvar", exact=True).click()
+    assert saved_origin.value.status == 201
+    origin = saved_origin.value.json()
+    assert origin["address"]["latitude"] == -26.48 and origin["address"]["longitude"] == -49.07
+    assert origin["address"]["postalCode"] == "01234567"
+    expect(page.get_by_role("row").filter(has_text=origin["id"])).to_be_visible()
     page.get_by_role("link", name="Veículos", exact=True).click()
     page.reload()
     expect(page.get_by_role("heading", name="Veículos", exact=True)).to_be_visible()

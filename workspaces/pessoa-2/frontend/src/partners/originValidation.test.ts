@@ -62,5 +62,11 @@ describe('validação da origem', () => {
     expect(validateOrigin('STORE', storeId, { ...address, latitude: '' })).toBe(
       'A latitude deve estar entre -90 e 90.',
     )
+    expect(validateOrigin('STORE', storeId, {
+      ...address, latitude: '-26,48', longitude: ' -49.07 ',
+    })).toBeNull()
+    expect(validateOrigin('STORE', storeId, { ...address, longitude: '-49,07.2' })).toBe(
+      'A longitude deve estar entre -180 e 180.',
+    )
   })
 })
