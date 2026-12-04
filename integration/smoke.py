@@ -236,7 +236,16 @@ def lifecycle():
     assert listed["items"][0] == {"routeId": link["routeId"], "status": "IN_PROGRESS"}
     _, mine = request("/deliveries/my", token=driver)
     assert mine["totalItems"] == 1 and mine["items"][0]["orderId"] == order["orderId"]
+    _, other_driver_deliveries = request("/deliveries/my", token=other_driver)
+    assert other_driver_deliveries["items"] == [] and other_driver_deliveries["totalItems"] == 0
+    request("/deliveries/my", token=other_store, statuses=(403,), code="FORBIDDEN")
     path = f"/deliveries/{mine['items'][0]['deliveryId']}"
+    assert request(path, token=driver)[1]["orderId"] == order["orderId"]
+    assert request(path, token=operator)[1]["orderId"] == order["orderId"]
+    for endpoint in (path, path + "/events"):
+        request(endpoint, statuses=(401,), code="UNAUTHENTICATED")
+        for actor in (other_driver, other_store):
+            request(endpoint, token=actor, statuses=(403,), code="FORBIDDEN")
     request(path + "/status", token=other_driver, method="PATCH", body={"status": "IN_TRANSIT"},
             statuses=(403, 404))
     for payload in ({"status": "IN_TRANSIT"},
