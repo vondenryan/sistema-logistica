@@ -3,6 +3,7 @@
 label { display: flex; flex-direction: column; gap: 8px; margin-bottom: 18px; }
 input, select { width: 100%; }
 .nowrap { white-space: nowrap; }
+.narrow-only { display: none; }
 .loading { margin-bottom: 16px; }
 .empty { text-align: center; padding: 64px 10px; }
 .empty-icon { font-size: 36px; color: #8bbca0; }
@@ -34,4 +35,9 @@ dd { margin: 0; overflow-wrap: anywhere; }
 @media (max-width: 520px) {
   .col-destination { display: none; }
   th, td { padding-left: 6px; padding-right: 6px; }
+}
+
+@media (max-width: 420px) {
+  .col-id { display: none; }
+  .narrow-only { display: block; color: var(--muted); }
 }

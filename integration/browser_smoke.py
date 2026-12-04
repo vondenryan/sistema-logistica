@@ -47,7 +47,8 @@ with sync_playwright() as playwright:
     page.get_by_role("link", name="Módulos", exact=True).click()
     page.get_by_role("link", name="Parceiros e frota").click()
     check_theme(page)
-    login(page, "operator")
+    # A sessão aberta em /pedidos vale para os outros módulos.
+    expect(page.get_by_role("button", name="Entrar", exact=True)).to_have_count(0)
     page.get_by_role("button", name="Cadastrar loja", exact=True).click()
     name = f"Loja Chromium {uuid4()}"
     page.get_by_label("Nome da loja", exact=True).fill(name)
@@ -91,6 +92,8 @@ with sync_playwright() as playwright:
     page.reload()
     expect(page.get_by_label("Código de rastreamento")).to_be_visible()
     page.get_by_role("button", name="Painel do Motorista").click()
+    # Ainda conectado como loja (sessão compartilhada): sai para entrar como motorista.
+    page.get_by_role("button", name="Sair", exact=True).click()
     login(page, "journey-driver")
     expect(page.get_by_role("heading", name="Minhas Entregas", exact=False)).to_be_visible()
     page.reload()
