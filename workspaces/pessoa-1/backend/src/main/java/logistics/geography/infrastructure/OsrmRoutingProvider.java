@@ -104,6 +104,10 @@ public class OsrmRoutingProvider implements RoutingProvider {
 
   private BigDecimal readDistance(HttpResponse<byte[]> response) {
     int status = response.statusCode();
+    if (status >= 300 && status < 400) {
+      LOG.warn("OSRM returned a redirect (HTTP {}); check the configured base URL", status);
+      throw providerError("UPSTREAM_ERROR", "OSRM_INVALID_RESPONSE");
+    }
     if (status >= 500 || status == 429) {
       LOG.warn("OSRM unavailable (HTTP {})", status);
       throw providerError("DEPENDENCY_UNAVAILABLE", "OSRM_UNAVAILABLE");

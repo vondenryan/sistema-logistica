@@ -2,6 +2,9 @@ package logistics.geography.infrastructure;
 
 import static org.assertj.core.api.Assertions.*;
 
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.sun.net.httpserver.HttpServer;
 import contracts.v1.*;
@@ -12,6 +15,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.Test;
+import org.slf4j.LoggerFactory;
 
 class OsrmRoutingProviderTest {
   @Test
@@ -78,6 +82,28 @@ class OsrmRoutingProviderTest {
           .isInstanceOf(ContractException.class)
           .hasMessage("UPSTREAM_ERROR");
       oversized.set(false);
+      status.set(302);
+      var logger = (Logger) LoggerFactory.getLogger(OsrmRoutingProvider.class);
+      var logs = new ListAppender<ILoggingEvent>();
+      logs.start();
+      logger.addAppender(logs);
+      try {
+        assertThatThrownBy(() -> p.roadDistanceKm(address, address))
+            .isInstanceOfSatisfying(
+                ContractException.class,
+                exception -> {
+                  assertThat(exception.code()).isEqualTo("UPSTREAM_ERROR");
+                  assertThat(exception.details())
+                      .isEqualTo(
+                          List.of(Map.of("field", "routingProvider", "reason", "OSRM_INVALID_RESPONSE")));
+                });
+        assertThat(logs.list)
+            .anySatisfy(event -> assertThat(event.getFormattedMessage())
+                .contains("redirect", "HTTP 302", "base URL"));
+      } finally {
+        logger.detachAppender(logs);
+        logs.stop();
+      }
       status.set(503);
       assertThatThrownBy(() -> p.roadDistanceKm(address, address))
           .isInstanceOf(ContractException.class)
