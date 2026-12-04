@@ -42,6 +42,7 @@ install -m 644 "$p2/backend/target/pessoa2-backend-0.0.1-SNAPSHOT-integration.ja
 install -m 644 "$root/integration/nginx.conf" "$out/nginx.conf"
 install -m 644 "$root/integration/index.html" "$out/web/index.html"
 install -m 644 "$root/workspaces/ui/fluxo.css" "$out/web/fluxo.css"
+install -m 644 "$root/workspaces/ui/hexlog-logo.svg" "$out/web/hexlog-logo.svg"
 for app in pedidos frota entregas; do
   rm -rf "$out/web/$app"
 done

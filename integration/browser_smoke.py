@@ -15,8 +15,8 @@ def login(page, account):
 
 def check_theme(page):
     brand = page.locator(".top .brand")
-    expect(brand).to_contain_text("Fluxo")
-    assert brand.locator(".mark").evaluate("(mark) => getComputedStyle(mark).backgroundColor") == "rgb(23, 107, 80)"
+    expect(brand).to_contain_text("HexLog")
+    assert "svg" in brand.locator(".mark").evaluate("(mark) => getComputedStyle(mark).backgroundImage")
     assert page.locator("html").evaluate("(root) => getComputedStyle(root).backgroundColor") == "rgb(244, 247, 244)"
 
 

@@ -36,7 +36,7 @@ async function signIn() {
 <template>
   <div class="app-shell">
     <header class="top">
-      <div class="brand"><span class="mark" aria-hidden="true">↗</span><div><strong>Fluxo</strong><small>PARCEIROS E FROTA</small></div></div>
+      <div class="brand"><span class="mark" aria-hidden="true"></span><div><strong>HexLog</strong><small>PARCEIROS E FROTA</small></div></div>
       <div class="identity">
         <a v-if="integrated" class="link" href="/">Módulos</a>
         <template v-if="session.actor">

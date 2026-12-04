@@ -46,7 +46,7 @@ onUnmounted(() => window.removeEventListener('hashchange', syncTab))
 <template>
   <div class="app-shell">
     <header class="top">
-      <div class="brand"><span class="mark" aria-hidden="true">↗</span><div><strong>Fluxo</strong><small>ENTREGAS E RASTREAMENTO</small></div></div>
+      <div class="brand"><span class="mark" aria-hidden="true"></span><div><strong>HexLog</strong><small>ENTREGAS E RASTREAMENTO</small></div></div>
       <div class="identity">
         <a v-if="integrated" class="link" href="/">Módulos</a>
         <button v-if="deliveryAuthenticated" class="link" type="button" @click="clearDeliverySession">Sair</button>
