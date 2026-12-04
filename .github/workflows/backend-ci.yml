@@ -45,6 +45,11 @@ jobs:
         with:
           python-version: '3.12'
 
+      - name: Comparar contratos de P3 com P1
+        run: |
+          diff -ru workspaces/pessoa-1/backend/src/main/java/contracts/v1 \
+                   workspaces/pessoa-3/backend/src/main/java/contracts/v1
+
       - name: Rodar suítes dos workspaces
         shell: bash
         env:

@@ -6,6 +6,18 @@ p2="$root/workspaces/pessoa-2"
 p3="$root/workspaces/pessoa-3"
 out="$root/integration/artifacts"
 
+if [[ -n "${WSL_DISTRO_NAME:-}" || -n "${WSL_INTEROP:-}" ]]; then
+  node_path="$(command -v node || true)"
+  npm_path="$(command -v npm || true)"
+  if [[ -z "$node_path" || -z "$npm_path" || "$node_path" == /mnt/[a-zA-Z]/* ||
+        "$npm_path" == /mnt/[a-zA-Z]/* || "$(node -p 'process.platform')" != linux ]]; then
+    echo "Ative o Node 22 e o npm instalados no Ubuntu antes de compilar. Veja integration/README.md." >&2
+    exit 1
+  fi
+  export npm_config_cache="${LOGISTICA_NPM_CACHE:-"$HOME/.cache/sistema-logistica/npm"}"
+  export npm_config_script_shell=/bin/sh
+fi
+
 "${MAVEN:-mvn}" --batch-mode -f "$p2/backend/pom.xml" -Pintegration clean package -DskipTests
 for frontend in "$p1/frontend" "$p2/frontend" "$p3/frontend"; do
   npm --prefix "$frontend" ci

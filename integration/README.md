@@ -16,6 +16,16 @@ A integração começou em `076a5ae` e incorporou a `develop` de `5db7d4f`, que 
 
 Requisitos: JDK 21 com `javac`, Maven 3.9, Node 22, npm e Docker Compose v2. Confira o Java que o Maven usa com `mvn -v`. No WSL, execute o build em um clone dentro da pasta pessoal do Ubuntu e use o Java, Node e npm instalados nessa distribuição.
 
+No WSL, o script verifica os executáveis antes de iniciar o Maven e usa um cache npm no Ubuntu. Com o NVM instalado, ative o Node na mesma janela do build.
+
+```bash
+source "$HOME/.nvm/nvm.sh"
+nvm install 22
+nvm use 22
+node -p 'process.platform + " " + process.version'
+command -v node npm
+```
+
 Na raiz, rode:
 
 ```sh
@@ -45,6 +55,19 @@ docker compose exec -T -e P2_SMOKE_PASSWORD postgres psql -U logistics -d logist
 
 Use `sprint4-operator@example.invalid` para administrar e `sprint4-driver@example.invalid` para o motorista predefinido. Ao iniciar uma rota, o motorista registra a entrada em trânsito no painel. Quando todas as entregas estiverem concluídas, um operador pode concluir a rota pelo painel P1 ou com `POST /api/v1/routes/{id}/complete` e corpo `{}`. O comando verifica as entregas pela porta do P3 e libera motorista e veículo pela porta do P2 na mesma transação. Repetir o comando devolve a rota concluída.
 
+## Diagnosticar a cotação no OSRM real
+
+Um `502` com código `UPSTREAM_ERROR` significa que o backend recebeu uma resposta inesperada do OSRM. Depois de reproduzir, confira o código e os detalhes da requisição de frete na aba **Rede** do navegador. Execute os comandos abaixo em `integration/` para verificar o log e consultar a URL configurada com coordenadas de exemplo a partir da rede do backend.
+
+```bash
+docker compose logs --since 5m backend | grep -i osrm
+docker compose exec -T backend sh -c '
+  curl -sS --max-time 10 -i "${OSRM_BASE_URL%/}/route/v1/driving/-49.074,-26.483;-49.067,-26.478?overview=false"
+'
+```
+
+Uma resposta funcional contém `"code":"Ok"` e a distância da rota. Se aparecer `Location` com um redirecionamento, confirme com o responsável pelo serviço a URL base final antes de configurar `OSRM_BASE_URL`. Preserve credenciais ao compartilhar a saída. O teste automatizado abaixo usa um OSRM simulado.
+
 ## Validar
 
 Instale a dependência dos testes de contrato no mesmo ambiente Python que executará o smoke integrado. Ele usa o schema v1 para validar as respostas de erro do gateway.
@@ -58,3 +81,17 @@ Na raiz, após o build, rode `bash integration/verify.sh` com Python 3, OpenSSL,
 Para validar também a navegação no Chromium, instale Playwright para Python e seu navegador, depois execute `RUN_BROWSER_SMOKE=1 bash integration/verify.sh`. Com Chromium instalado no sistema, use `CHROMIUM_PATH` com o caminho do executável.
 
 A CI executa as suítes isoladas dos três workspaces e os contratos, compila os três frontends e executa a jornada pelo Compose. As migrações versionadas já existentes continuam nos conjuntos de origem, com históricos independentes para o núcleo, P2 e P3. A restauração automatizada cobre cópias de um banco integrado. Para trazer dados de um workspace isolado, siga as regras de importação do módulo, especialmente para tabelas da Pessoa 2 que precisam estar no schema `pessoa2`.
+
+## Pontos para revisão do contrato v1
+
+Estes pontos registram o comportamento existente para revisão do grupo. A aprovação formal das extensões e uma eventual mudança de regra ou estrutura devem ficar registradas no contrato.
+
+| Tema | Implementação atual |
+| --- | --- |
+| Entregas por motorista | `DriverRouteLookupPort.findRouteIdsByDriver(UUID)` consulta as rotas atribuídas ao motorista para restringir a listagem de entregas no P3. |
+| Pedidos | `PATCH /api/v1/orders/{id}` atualiza rascunhos. `GET /api/v1/orders/{id}/freight-quote` recupera a cotação salva. `GET /api/v1/orders/{id}/route` informa o vínculo com a rota a operadores e administradores. |
+| Rotas | `GET /api/v1/routes` lista as rotas com paginação para operadores e administradores. `POST /api/v1/routes/{id}/complete` conclui a rota quando todas as entregas estão concluídas e libera a frota. |
+| Entregas | `GET /api/v1/deliveries/{id}` consulta os detalhes da entrega. `GET /api/v1/deliveries/{id}/events` consulta o histórico com a autorização da entrega. |
+| Fixtures | Os testes de contrato do P1 leem `workspaces/pessoa-1/contract-tests/fixtures/` e os testes Java do P3 leem `workspaces/pessoa-3/backend/src/test/resources/contracts/v1/fixtures/`. A centralização depende de combinar o caminho canônico e migrar os consumidores. |
+
+A organização do P2, o desempate da frota e os históricos Flyway estão descritos no [guia de integração do P2](../workspaces/pessoa-2/INTEGRATION.md).

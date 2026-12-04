@@ -12,7 +12,7 @@ import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Component;
 
 @Component
-@Profile("dev")
+@Profile("dev & !integration")
 public class DevSeed implements ApplicationRunner {
 
   private final DeliveryService deliveryService;

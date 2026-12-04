@@ -5,9 +5,11 @@ import contracts.v1.ContractException;
 import contracts.v1.CurrentActorPort;
 import contracts.v1.Role;
 import java.util.UUID;
+import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Component;
 
 @Component
+@Profile("(dev | test) & !integration")
 public class FakeCurrentActorPort implements CurrentActorPort {
   public static final UUID DEFAULT_DRIVER_ID =
       UUID.fromString("55555555-5555-4555-8555-555555555555");
