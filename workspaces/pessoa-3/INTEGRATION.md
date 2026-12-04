@@ -61,7 +61,7 @@ No frontend, rode `npm ci` e `npm run dev -- --mode integration` em `workspaces/
 
 ## 3. Endpoints REST Expostos (`/api/v1`)
 
-- `GET /api/v1/deliveries/my`: Entregas paginadas (`{items, page, size, totalItems}`) atribuídas ao motorista autenticado (`Role.DRIVER`).
+- `GET /api/v1/deliveries/my`: Entregas paginadas (`{items, page, size, totalItems}`) atribuídas ao motorista autenticado (`Role.DRIVER`). Cada item traz, além do `DeliverySnapshot`, `recipientName` e `destination` (lidos por `OrderSnapshotPort`) e `stopSequence`/`stopCount` (posição do pedido em `RouteSnapshot.orderIds`); esses campos ficam nulos se o pedido ou a rota não forem encontrados.
 - `PATCH /api/v1/deliveries/{id}/status`: Transições de status (`IN_TRANSIT`, `FAILED_ATTEMPT`, `ASSIGNED`).
 - `POST /api/v1/deliveries/{id}/complete`: Conclusão da entrega (`DELIVERED`) com `receiverName` obrigatório.
 - `GET /api/v1/deliveries/{id}`: Detalhes da entrega com validação de escopo do ator.

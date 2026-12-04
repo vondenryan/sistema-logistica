@@ -1,11 +1,11 @@
 import { computed, reactive } from 'vue'
+import { clearSharedSession, readSharedSession, writeSharedSession } from '../../../ui/session'
 
 export type DevRole = 'ADMIN' | 'OPERATOR' | 'STORE'
 export type Role = DevRole | 'DRIVER'
 
 export const isDevMode = import.meta.env.DEV && import.meta.env.MODE !== 'integration'
 
-const sessionKey = 'logistica.frota'
 type Session = {
   accessToken: string
   actor: { role: Role; storeId?: string | null } | null
@@ -15,27 +15,23 @@ type Session = {
 function restoreSession(): Session {
   const empty = { accessToken: '', actor: null, expiresAt: '' }
   if (isDevMode) return empty
-  try {
-    const saved = JSON.parse(sessionStorage.getItem(sessionKey) ?? 'null') as Session | null
-    if (saved?.accessToken && saved.actor && Date.parse(saved.expiresAt) > Date.now()) return saved
-  } catch {
-    // A malformed session is treated as signed out.
-  }
-  return empty
+  const saved = readSharedSession()
+  if (!saved?.actor) return empty
+  return { ...saved, actor: { role: saved.actor.role as Role, storeId: saved.actor.storeId ?? null } }
 }
 
 export const session = reactive<Session>(restoreSession())
 
 export function saveSession(next: Session) {
   Object.assign(session, next)
-  sessionStorage.setItem(sessionKey, JSON.stringify(next))
+  writeSharedSession(next)
 }
 
 export function clearSession() {
   session.accessToken = ''
   session.actor = null
   session.expiresAt = ''
-  sessionStorage.removeItem(sessionKey)
+  clearSharedSession()
 }
 
 export const devActor = reactive<{

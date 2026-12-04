@@ -12,3 +12,6 @@
 .section-gap { margin-top: 16px; }
 .receipt { margin-top: 16px; background: var(--canvas); }
 .academic-warning { font-weight: 700; text-align: center; }
+.stop-label { margin: 0 0 4px; font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.recipient { margin: 0 0 6px; font-size: 18px; }
+.destination { font-style: normal; line-height: 1.45; margin-bottom: 6px; }

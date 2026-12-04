@@ -187,6 +187,10 @@ class DeliveryControllerTest {
         .andExpect(jsonPath("$.items").isArray())
         .andExpect(jsonPath("$.items.length()").value(1))
         .andExpect(jsonPath("$.items[0].deliveryId").value(deliveryId.toString()))
+        .andExpect(jsonPath("$.items[0].recipientName").isNotEmpty())
+        .andExpect(jsonPath("$.items[0].destination.line1").value("Rua Destino, 200"))
+        .andExpect(jsonPath("$.items[0].stopSequence").value(1))
+        .andExpect(jsonPath("$.items[0].stopCount").isNumber())
         .andExpect(jsonPath("$.page").value(0))
         .andExpect(jsonPath("$.size").value(20))
         .andExpect(jsonPath("$.totalItems").value(1));

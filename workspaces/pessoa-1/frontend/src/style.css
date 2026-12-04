@@ -1,7 +1,8 @@
 @import '../../../ui/fluxo.css';
 
 label { display: flex; flex-direction: column; gap: 8px; margin-bottom: 18px; }
-input { width: 100%; }
+input, select { width: 100%; }
+.nowrap { white-space: nowrap; }
 .loading { margin-bottom: 16px; }
 .empty { text-align: center; padding: 64px 10px; }
 .empty-icon { font-size: 36px; color: #8bbca0; }
@@ -28,4 +29,9 @@ dd { margin: 0; overflow-wrap: anywhere; }
   .wide { grid-column: auto; }
   .item { grid-template-columns: 1fr 1fr; }
   .item label:first-child { grid-column: 1 / -1; }
+}
+
+@media (max-width: 520px) {
+  .col-destination { display: none; }
+  th, td { padding-left: 6px; padding-right: 6px; }
 }

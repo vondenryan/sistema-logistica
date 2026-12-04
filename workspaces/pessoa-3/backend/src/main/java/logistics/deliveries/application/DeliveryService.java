@@ -15,10 +15,14 @@ import contracts.v1.OrderStatus;
 import contracts.v1.Role;
 import contracts.v1.RouteSnapshot;
 import contracts.v1.RouteSnapshotPort;
+import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.function.Supplier;
 import logistics.deliveries.domain.Delivery;
 import logistics.deliveries.domain.DeliveryEvent;
 import logistics.deliveries.domain.DeliveryRepository;
@@ -324,9 +328,17 @@ public class DeliveryService implements DeliveryCommandPort, DeliveryStatusPort 
     }
 
     int offset = (int) ((long) page * size);
-    List<DeliverySnapshot> items =
+    Map<UUID, RouteSnapshot> routes = new HashMap<>();
+    List<DriverDelivery> items =
         deliveryRepository.findByRouteIds(driverRouteIds, offset, size).stream()
             .map(Delivery::toSnapshot)
+            .map(delivery -> toDriverDelivery(delivery, routes))
+            .sorted(
+                Comparator.comparing(
+                        (DriverDelivery d) -> d.routeId() == null ? "" : d.routeId().toString())
+                    .thenComparing(
+                        DriverDelivery::stopSequence,
+                        Comparator.nullsLast(Comparator.naturalOrder())))
             .toList();
     long totalItems = deliveryRepository.countByRouteIds(driverRouteIds);
     return new DeliveryPage(items, page, size, totalItems);
@@ -354,6 +366,39 @@ public class DeliveryService implements DeliveryCommandPort, DeliveryStatusPort 
 
     validateActorAccess(actor, delivery);
     return deliveryRepository.findEventsByDeliveryId(deliveryId);
+  }
+
+  private DriverDelivery toDriverDelivery(
+      DeliverySnapshot delivery, Map<UUID, RouteSnapshot> routes) {
+    OrderSnapshot order = readOrNull(() -> orderSnapshotPort.getById(delivery.orderId()));
+    RouteSnapshot route =
+        delivery.routeId() == null
+            ? null
+            : routes.computeIfAbsent(
+                delivery.routeId(), id -> readOrNull(() -> routeSnapshotPort.getById(id)));
+    Integer stopSequence = null;
+    Integer stopCount = null;
+    if (route != null && route.orderIds() != null) {
+      int index = route.orderIds().indexOf(delivery.orderId());
+      stopSequence = index >= 0 ? index + 1 : null;
+      stopCount = route.orderIds().size();
+    }
+    return DriverDelivery.of(
+        delivery,
+        order == null ? null : order.recipientName(),
+        order == null ? null : order.destination(),
+        stopSequence,
+        stopCount);
+  }
+
+  /** Dados de exibição são opcionais: um pedido ou rota ausente não derruba o painel. */
+  private static <T> T readOrNull(Supplier<T> read) {
+    try {
+      return read.get();
+    } catch (ContractException e) {
+      if ("NOT_FOUND".equals(e.code())) return null;
+      throw e;
+    }
   }
 
   private boolean belongsToDriver(UUID routeId, UUID driverId) {

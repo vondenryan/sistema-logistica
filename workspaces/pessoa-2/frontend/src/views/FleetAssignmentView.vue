@@ -145,7 +145,7 @@ function formatAssignmentError(error: unknown): string {
       return 'Esta rota já foi atribuída com dados diferentes. Consulte a atribuição existente ou selecione outra rota.'
     }
     if (error.code === 'NOT_FOUND') {
-      return 'Não foi encontrada uma atribuição, rota ou origem correspondente. Verifique o UUID informado.'
+      return 'Esta rota ainda não tem motorista e veículo atribuídos, ou o código informado não existe.'
     }
   }
   return formatFleetError(error)
@@ -169,7 +169,7 @@ function formatAssignmentError(error: unknown): string {
 
       <section class="list-panel" aria-labelledby="lookup-title">
         <h2 id="lookup-title">Consultar atribuição por routeId</h2>
-        <p class="field-help">Aceita qualquer UUID; uma rota sem atribuição retorna NOT_FOUND.</p>
+        <p class="field-help">Informe o código da rota (UUID). Rotas ainda sem motorista e veículo não têm atribuição.</p>
         <form class="lookup-form" @submit.prevent="lookupAssignment">
           <label for="assignment-route-id">UUID da rota</label>
           <input

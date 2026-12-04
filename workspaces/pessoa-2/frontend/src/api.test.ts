@@ -12,7 +12,7 @@ describe('erros ProblemDetail', () => {
     ])
 
     expect(formatApiError(error)).toBe(
-      'Código VALIDATION_ERROR: Request validation failed. — name: Must not be blank.',
+      'Alguns dados estão inválidos. Confira os campos e tente novamente. Nome tem um valor inválido.',
     )
   })
 
@@ -22,7 +22,7 @@ describe('erros ProblemDetail', () => {
     ])
 
     expect(formatApiError(error)).toBe(
-      'Código VALIDATION_ERROR: Request validation failed. — latitude: MUST_BE_IN_RANGE',
+      'Alguns dados estão inválidos. Confira os campos e tente novamente. Latitude está fora do intervalo permitido.',
     )
   })
 })

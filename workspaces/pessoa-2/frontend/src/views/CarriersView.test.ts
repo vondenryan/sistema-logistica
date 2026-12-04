@@ -78,7 +78,7 @@ describe('tela de transportadoras', () => {
     await wrapper.get('.store-form-panel form').trigger('submit')
     await flushPromises()
 
-    expect(wrapper.get('[role="alert"]').text()).toContain('HTTP 409')
+    expect(wrapper.get('[role="alert"]').text()).not.toContain('HTTP')
     expect(wrapper.get('[role="alert"]').text()).toContain(
       'Já existe uma transportadora com esse nome.',
     )
