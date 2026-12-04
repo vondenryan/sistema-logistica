@@ -4,7 +4,11 @@
 
 O perfil Maven `integration` monta um backend Spring Boot 3.5.7 com os módulos existentes de identidade, pedidos, rotas, parceiros, frota e entregas. A composição usa as portas Java v1. O contexto JWT vem da identidade da Pessoa 1, os snapshots vêm das rotas/pedidos reais e a frota grava no mesmo PostgreSQL. A atribuição entra por `POST /api/v1/routes/{routeId}/assign`; a consulta administrativa usa `GET /api/v1/fleet/assignments/{routeId}`.
 
-A capacidade é conferida contra os pedidos confirmados da rota. Uma trava transacional no banco serializa as reservas e as liberações. Os índices únicos de motorista e veículo ativos continuam protegendo a integridade. A porta de liberação recebe o motivo e o evento v1 e consulta o estado real da rota. A emissão do evento de conclusão ainda depende do núcleo de rotas.
+A capacidade é conferida contra os pedidos confirmados da rota. Uma trava transacional no banco serializa as reservas e as liberações. Os índices únicos de motorista e veículo ativos continuam protegendo a integridade. O núcleo de rotas chama a porta de liberação ao concluir a rota. A porta recebe o motivo e o evento v1 e consulta o estado real da rota.
+
+A composição integrada fica no backend da Pessoa 2, onde é produzido o JAR com os três módulos. Internamente, o P2 é organizado por funcionalidade e usa JPA nos casos de uso. As fronteiras entre módulos são as portas v1, que devolvem snapshots em vez de entidades.
+
+Na seleção da frota, motoristas com reserva ativa são excluídos antes do desempate. Entre os elegíveis, a contagem de reservas ativas é zero, então o desempate efetivo usa primeiro o UUID do motorista e depois o UUID do veículo. Usar entregas pendentes como critério requer decisão do grupo sobre qual trabalho entra na contagem.
 
 ### Executar com PostgreSQL
 
