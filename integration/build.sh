@@ -14,6 +14,17 @@ if [[ -n "${WSL_DISTRO_NAME:-}" || -n "${WSL_INTEROP:-}" ]]; then
     echo "Ative o Node 22 e o npm instalados no Ubuntu antes de compilar. Veja integration/README.md." >&2
     exit 1
   fi
+  node_version="$(node -p 'process.versions.node')"
+  # A faixa mais restritiva dos lockfiles é ^22.22.2 || ^24.15.0 || >=26.0.0.
+  if ! node -e '
+    const [major, minor, patch] = process.versions.node.split(".").map(Number)
+    const supported = (major === 22 && (minor > 22 || (minor === 22 && patch >= 2))) ||
+      (major === 24 && minor >= 15) || major >= 26
+    process.exit(supported ? 0 : 1)
+  '; then
+    echo "Node $node_version incompatível. Use Node 22.22.2 ou mais recente da série 22 (nvm install 22)." >&2
+    exit 1
+  fi
   export npm_config_cache="${LOGISTICA_NPM_CACHE:-"$HOME/.cache/sistema-logistica/npm"}"
   export npm_config_script_shell=/bin/sh
 fi

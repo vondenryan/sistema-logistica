@@ -16,7 +16,7 @@ A integração começou em `076a5ae` e incorporou a `develop` de `5db7d4f`, que 
 
 Requisitos: JDK 21 com `javac`, Maven 3.9, Node 22, npm e Docker Compose v2. Confira o Java que o Maven usa com `mvn -v`. No WSL, execute o build em um clone dentro da pasta pessoal do Ubuntu e use o Java, Node e npm instalados nessa distribuição.
 
-No WSL, o script verifica os executáveis antes de iniciar o Maven e usa um cache npm no Ubuntu. Com o NVM instalado, ative o Node na mesma janela do build.
+No WSL, o script verifica os executáveis e a versão do Node antes de iniciar o Maven e usa um cache npm no Ubuntu. Use Node 22.22.2 ou mais recente da série 22. Com o NVM instalado, ative o Node na mesma janela do build.
 
 ```bash
 source "$HOME/.nvm/nvm.sh"

@@ -7,7 +7,7 @@ import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Component;
 
 @Component
-@Profile("!dev & !test & !integration")
+@Profile("(prod | (!dev & !test)) & !integration")
 public class UnauthenticatedCurrentActorPort implements CurrentActorPort {
   @Override
   public ActorContext requireActor() {
