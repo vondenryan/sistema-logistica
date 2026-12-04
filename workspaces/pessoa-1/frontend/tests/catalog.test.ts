@@ -15,8 +15,11 @@ function backend() {
     const path = String(url)
     let body: unknown = { items: [], page: 0, size: 20, totalItems: 0 }
     if (path.endsWith('/auth/login')) body = { accessToken: 't', tokenType: 'Bearer', expiresAt: '2099-01-01T00:00:00.000Z', actor }
-    else if (path.includes('/stores?')) body = { items: [...stores], page: 0, size: 100, totalItems: stores.length }
-    else if (path.includes('/origins?')) body = { items: [...origins], page: 0, size: 100, totalItems: origins.length }
+    else if (path.includes('/stores?') || path.includes('/origins?')) {
+      const list = path.includes('/stores?') ? stores : origins
+      const page = Number(new URL(path, 'http://x').searchParams.get('page'))
+      body = { items: list.slice(page * 100, page * 100 + 100), page, size: 100, totalItems: list.length }
+    }
     return new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } })
   }))
   return { stores, origins }
@@ -66,6 +69,52 @@ describe('catálogo de lojas e origens no formulário de pedido', () => {
     data.stores.push(storeB)
     await button(wrapper, 'Atualizar listas').trigger('click'); await flushPromises()
     expect(storeOptions(wrapper)).toContain('Loja B')
+    wrapper.unmount()
+  })
+
+  it('sinaliza catálogo com mais de mil lojas e permite usar uma loja após a décima página pelo código', async () => {
+    const data = backend()
+    for (let i = 1; i <= 1000; i++) data.stores.push({ id: `00000000-0000-4000-8000-${String(i).padStart(12, '0')}`, name: `Loja ${i}`, active: true })
+    // data.stores tem 1.001 lojas: a "Loja 1000" é a 1.001ª, fora das 10 primeiras páginas.
+    const last = data.stores[1000]
+    const lastOrigin = { ...originA, id: '66666666-6666-4666-8666-666666666666', storeId: last.id }
+    const wrapper = await integratedApp()
+    await button(wrapper, 'Novo pedido').trigger('click'); await flushPromises()
+
+    expect(storeOptions(wrapper)).toHaveLength(1001) // placeholder + 1.000 lojas
+    expect(storeOptions(wrapper)).not.toContain(last.name)
+    expect(wrapper.get('[role=status].alert').text()).toContain('primeiros 1.000 cadastros')
+
+    await wrapper.get('.catalog-tools input[type=checkbox]').setValue(true)
+    await wrapper.get('input[placeholder="UUID da loja"]').setValue(last.id)
+    await wrapper.get('input[placeholder="UUID da origem"]').setValue(lastOrigin.id)
+    // Fora do catálogo, o modo manual fica travado: um código digitado não some da tela.
+    expect((wrapper.get('.catalog-tools input[type=checkbox]').element as HTMLInputElement).disabled).toBe(true)
+    expect((wrapper.get('input[placeholder="UUID da loja"]').element as HTMLInputElement).value).toBe(last.id)
+    wrapper.unmount()
+  })
+
+  it('abre um rascunho com loja fora do catálogo nos campos de código', async () => {
+    const data = backend()
+    const draft = {
+      orderId: '44444444-4444-4444-8444-444444444444', storeId: storeB.id, originId: originB.id, status: 'DRAFT',
+      destination: address, recipientName: 'Cliente', items: [{ description: 'Caixa', quantity: 1, unitWeightKg: '1.000' }],
+      totalWeightKg: '1.000', freightAmount: null, currency: 'BRL', trackingCode: 'TRK-X', createdAt: '2026-11-14T12:00:00.000Z',
+    }
+    const fetchMock = globalThis.fetch as unknown as ReturnType<typeof vi.fn>
+    const base = fetchMock.getMockImplementation()!
+    fetchMock.mockImplementation(async (url: string | URL | Request, init?: RequestInit) => {
+      const path = String(url)
+      if (path.includes('/orders?')) return new Response(JSON.stringify({ items: [draft], page: 0, size: 20, totalItems: 1 }), { status: 200 })
+      if (path.endsWith(`/orders/${draft.orderId}`)) return new Response(JSON.stringify(draft), { status: 200 })
+      return base(url, init)
+    })
+    expect(data.stores).not.toContainEqual(storeB)
+    const wrapper = await integratedApp()
+    await wrapper.get('tbody button').trigger('click'); await flushPromises()
+    await button(wrapper, 'Editar rascunho').trigger('click'); await flushPromises()
+    expect((wrapper.get('input[placeholder="UUID da loja"]').element as HTMLInputElement).value).toBe(storeB.id)
+    expect((wrapper.get('input[placeholder="UUID da origem"]').element as HTMLInputElement).value).toBe(originB.id)
     wrapper.unmount()
   })
 })

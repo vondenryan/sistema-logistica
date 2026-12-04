@@ -18,7 +18,6 @@ import contracts.v1.RouteSnapshotPort;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -28,6 +27,7 @@ import java.util.function.Supplier;
 import logistics.deliveries.domain.Delivery;
 import logistics.deliveries.domain.DeliveryEvent;
 import logistics.deliveries.domain.DeliveryRepository;
+import logistics.deliveries.domain.DeliveryRouteGroup;
 import logistics.notifications.application.NotificationService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -329,42 +329,31 @@ public class DeliveryService implements DeliveryCommandPort, DeliveryStatusPort 
       return new DeliveryPage(List.of(), page, size, 0L);
     }
 
-    // A ordem das paradas vem da rota (P1) e não está no banco de entregas. Por isso a página
-    // é recortada aqui: rotas pela entrega mais recente e, dentro de cada rota, pela parada.
+    // A ordem das paradas vem da rota (P1) e não está no banco de entregas. O banco pagina por
+    // rota (rota com a entrega mais recente primeiro) e devolve só as rotas que cruzam a página;
+    // cada uma tem no máximo 10 pedidos, então só essas entregas são carregadas e ordenadas.
     long totalItems = deliveryRepository.countByRouteIds(driverRouteIds);
     long offset = (long) page * size;
     if (offset >= totalItems) {
       return new DeliveryPage(List.of(), page, size, totalItems);
     }
-    Map<UUID, List<DeliverySnapshot>> byRoute = new LinkedHashMap<>();
-    for (Delivery delivery :
-        deliveryRepository.findByRouteIds(
-            driverRouteIds, 0, (int) Math.min(totalItems, Integer.MAX_VALUE))) {
-      byRoute.computeIfAbsent(delivery.getRouteId(), id -> new ArrayList<>()).add(delivery.toSnapshot());
-    }
-
     Map<UUID, RouteSnapshot> routes = new HashMap<>();
     List<DriverDelivery> items = new ArrayList<>();
-    long start = 0;
-    for (List<DeliverySnapshot> group : byRoute.values()) {
-      long end = start + group.size();
-      if (end > offset && start < offset + size) {
-        // Só as rotas que aparecem na página são consultadas. A ordenação é estável:
-        // entregas sem posição conhecida mantêm a ordem do banco, no fim do grupo.
-        List<DriverDelivery> ordered =
-            group.stream()
-                .map(delivery -> toDriverDelivery(delivery, routes))
-                .sorted(
-                    Comparator.comparing(
-                        DriverDelivery::stopSequence,
-                        Comparator.nullsLast(Comparator.naturalOrder())))
-                .toList();
-        long from = Math.max(offset, start) - start;
-        long to = Math.min(offset + size, end) - start;
-        items.addAll(ordered.subList((int) from, (int) to));
-      }
-      if (end >= offset + size) break;
-      start = end;
+    for (DeliveryRouteGroup group :
+        deliveryRepository.findRouteGroupsInWindow(driverRouteIds, offset, size)) {
+      // Ordenação estável: entregas sem posição conhecida ficam no fim, na ordem do banco.
+      List<DriverDelivery> ordered =
+          deliveryRepository.findByRouteId(group.routeId()).stream()
+              .map(Delivery::toSnapshot)
+              .map(delivery -> toDriverDelivery(delivery, routes))
+              .sorted(
+                  Comparator.comparing(
+                      DriverDelivery::stopSequence,
+                      Comparator.nullsLast(Comparator.naturalOrder())))
+              .toList();
+      int from = (int) (Math.max(offset, group.firstIndex()) - group.firstIndex());
+      int to = (int) Math.min(offset + size - group.firstIndex(), ordered.size());
+      if (from < to) items.addAll(ordered.subList(from, to));
     }
     return new DeliveryPage(items, page, size, totalItems);
   }

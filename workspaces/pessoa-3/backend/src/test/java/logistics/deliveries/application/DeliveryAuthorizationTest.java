@@ -180,6 +180,12 @@ class DeliveryAuthorizationTest {
     }
 
     @Override
+    public List<logistics.deliveries.domain.DeliveryRouteGroup> findRouteGroupsInWindow(
+        List<UUID> routeIds, long offset, int limit) {
+      return InMemoryRouteGroups.window(map.values(), routeIds, offset, limit);
+    }
+
+    @Override
     public void recordEvent(DeliveryEvent e) {
       events.add(e);
     }

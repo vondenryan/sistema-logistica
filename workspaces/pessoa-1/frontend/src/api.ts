@@ -70,19 +70,24 @@ export class Api {
   completeRoute(id: string) { return this.request<RouteSnapshot>(`/routes/${encodeURIComponent(id)}/complete`, 'POST', {}) }
   startRoute(id: string) { return this.request<RouteSnapshot>(`/routes/${encodeURIComponent(id)}/start`, 'POST', {}) }
   reorderRoute(id: string, orderedOrderIds: string[]) { return this.request<RouteSnapshot>(`/routes/${encodeURIComponent(id)}/stops`, 'PUT', { orderedOrderIds }) }
-  /** Catálogo de lojas e origens do módulo de parceiros (só ADMIN e OPERATOR podem listar). */
-  async catalog(): Promise<{ stores: StoreOption[]; origins: OriginOption[] }> {
+  /**
+   * Catálogo de lojas e origens do módulo de parceiros (só ADMIN e OPERATOR podem listar).
+   * Lê no máximo CATALOG_LIMIT registros de cada lista; `complete` diz se algo ficou de fora.
+   */
+  async catalog(): Promise<Catalog> {
     const all = async <T>(path: string) => {
       const items: T[] = []
-      for (let page = 0; page < 10; page++) {
+      let total = 0
+      for (let page = 0; page < CATALOG_LIMIT / 100; page++) {
         const result = await this.request<Page<T>>(`${path}?page=${page}&size=100`)
         items.push(...result.items)
-        if (items.length >= result.totalItems || result.items.length === 0) break
+        total = result.totalItems
+        if (items.length >= total || result.items.length === 0) break
       }
-      return items
+      return { items, complete: items.length >= total }
     }
     const [stores, origins] = await Promise.all([all<StoreOption>('/stores'), all<OriginOption>('/origins')])
-    return { stores, origins }
+    return { stores: stores.items, origins: origins.items, complete: stores.complete && origins.complete }
   }
   cancel(id: string, reason: string) { return this.request<Order>(`/orders/${encodeURIComponent(id)}/cancel`, 'POST', { reason }) }
 }
@@ -92,6 +97,8 @@ export type RouteStatus = 'PLANNED' | 'ASSIGNED' | 'IN_PROGRESS' | 'COMPLETED' |
 export interface RouteSnapshot { routeId: string; storeId: string; originId: string; status: RouteStatus; orderIds: string[]; driverId: string | null; vehicleId: string | null; startedAt: string | null }
 export type RouteSummary = Pick<RouteSnapshot, 'routeId' | 'status'>
 export interface Suggestion { originId: string; orderedOrderIds: string[]; estimatedDistanceKm: string }
+export const CATALOG_LIMIT = 1000
+export interface Catalog { stores: StoreOption[]; origins: OriginOption[]; complete: boolean }
 export interface StoreOption { id: string; name: string; active: boolean }
 export interface OriginOption { id: string; type: 'STORE' | 'DISTRIBUTION_CENTER'; storeId: string; address: Address; active: boolean }
 export function originLabel(origin: OriginOption): string {

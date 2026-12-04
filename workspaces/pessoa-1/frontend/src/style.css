@@ -41,3 +41,6 @@ dd { margin: 0; overflow-wrap: anywhere; }
   .col-id { display: none; }
   .narrow-only { display: block; color: var(--muted); }
 }
+.alert.info { background: #edf2ee; color: inherit; }
+.catalog-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; margin-bottom: 18px; }
+.catalog-tools .choice { margin-bottom: 0; }

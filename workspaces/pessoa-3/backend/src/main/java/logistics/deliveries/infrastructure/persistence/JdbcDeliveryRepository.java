@@ -12,6 +12,7 @@ import java.util.UUID;
 import logistics.deliveries.domain.Delivery;
 import logistics.deliveries.domain.DeliveryEvent;
 import logistics.deliveries.domain.DeliveryRepository;
+import logistics.deliveries.domain.DeliveryRouteGroup;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
@@ -170,6 +171,40 @@ public class JdbcDeliveryRepository implements DeliveryRepository {
             params,
             Long.class);
     return count != null ? count : 0L;
+  }
+
+  @Override
+  public List<DeliveryRouteGroup> findRouteGroupsInWindow(
+      List<UUID> routeIds, long offset, int limit) {
+    if (routeIds == null || routeIds.isEmpty() || limit < 1) {
+      return Collections.emptyList();
+    }
+    MapSqlParameterSource params = new MapSqlParameterSource();
+    params.addValue("routeIds", routeIds);
+    params.addValue("offset", Math.max(0, offset));
+    params.addValue("end", Math.max(0, offset) + limit);
+    return namedParameterJdbcTemplate.query(
+        """
+        SELECT route_id, first_index, delivery_count
+        FROM (
+          SELECT route_id,
+                 COUNT(*) AS delivery_count,
+                 MAX(created_at) AS latest,
+                 SUM(COUNT(*)) OVER (ORDER BY MAX(created_at) DESC, route_id DESC) - COUNT(*)
+                   AS first_index
+          FROM deliveries.deliveries
+          WHERE route_id IN (:routeIds)
+          GROUP BY route_id
+        ) groups
+        WHERE first_index < :end AND first_index + delivery_count > :offset
+        ORDER BY latest DESC, route_id DESC
+        """,
+        params,
+        (rs, rowNum) ->
+            new DeliveryRouteGroup(
+                rs.getObject("route_id", UUID.class),
+                rs.getLong("first_index"),
+                rs.getInt("delivery_count")));
   }
 
   @Override
