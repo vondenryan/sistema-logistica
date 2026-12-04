@@ -25,9 +25,18 @@ class OsrmRoutingProviderTest {
     var oversized = new java.util.concurrent.atomic.AtomicBoolean(false);
     var malformed = new java.util.concurrent.atomic.AtomicBoolean(false);
     var code = new AtomicReference<>("Ok");
+    var redirectTarget = "https://redirect.example.invalid/private-osrm";
     server.createContext(
         "/route/v1/driving/",
         e -> {
+          if (status.get() == 302) {
+            e.getResponseHeaders().set("Location", redirectTarget);
+          }
+          if (status.get() == 302 || status.get() == 304) {
+            e.sendResponseHeaders(status.get(), -1);
+            e.close();
+            return;
+          }
           byte[] body =
               (oversized.get()
                       ? "x".repeat(100001)
@@ -82,24 +91,34 @@ class OsrmRoutingProviderTest {
           .isInstanceOf(ContractException.class)
           .hasMessage("UPSTREAM_ERROR");
       oversized.set(false);
-      status.set(302);
       var logger = (Logger) LoggerFactory.getLogger(OsrmRoutingProvider.class);
       var logs = new ListAppender<ILoggingEvent>();
       logs.start();
       logger.addAppender(logs);
       try {
-        assertThatThrownBy(() -> p.roadDistanceKm(address, address))
-            .isInstanceOfSatisfying(
-                ContractException.class,
-                exception -> {
-                  assertThat(exception.code()).isEqualTo("UPSTREAM_ERROR");
-                  assertThat(exception.details())
-                      .isEqualTo(
-                          List.of(Map.of("field", "routingProvider", "reason", "OSRM_INVALID_RESPONSE")));
-                });
+        for (int unexpectedStatus : new int[] {302, 304}) {
+          status.set(unexpectedStatus);
+          assertThatThrownBy(() -> p.roadDistanceKm(address, address))
+              .isInstanceOfSatisfying(
+                  ContractException.class,
+                  exception -> {
+                    assertThat(exception.code()).isEqualTo("UPSTREAM_ERROR");
+                    assertThat(exception.details())
+                        .isEqualTo(
+                            List.of(
+                                Map.of(
+                                    "field",
+                                    "routingProvider",
+                                    "reason",
+                                    "OSRM_INVALID_RESPONSE")));
+                  });
+        }
         assertThat(logs.list)
-            .anySatisfy(event -> assertThat(event.getFormattedMessage())
-                .contains("redirect", "HTTP 302", "base URL"));
+            .extracting(ILoggingEvent::getFormattedMessage)
+            .containsExactly(
+                "OSRM returned a redirect (HTTP 302); check the configured base URL",
+                "Unexpected OSRM response (HTTP 304)")
+            .noneMatch(message -> message.contains(redirectTarget));
       } finally {
         logger.detachAppender(logs);
         logs.stop();
