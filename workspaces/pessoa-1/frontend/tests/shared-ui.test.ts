@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { SESSION_KEY, clearSharedSession, readSharedSession, writeSharedSession } from '../../../ui/session'
 import { fieldIssues, loginMessage, problemMessage } from '../../../ui/problems'
 
@@ -41,5 +41,20 @@ describe('mensagens de erro da API', () => {
     expect(fieldIssues([{ field: 'destination.postalCode', reason: 'MUST_MATCH_PATTERN' }])).toEqual(['CEP está em formato inválido.'])
     expect(fieldIssues([{ field: 'originId', reason: 'X' }], { X: 'Origem errada.' })).toEqual(['Origem errada.'])
     expect(loginMessage({ status: 401, code: 'UNAUTHENTICATED' })).toBe('E-mail ou senha incorretos.')
+  })
+})
+
+describe('migração da sessão antiga de Pedidos', () => {
+  beforeEach(() => sessionStorage.clear())
+
+  it('regrava { token, expiresAt } no formato compartilhado com o ator', async () => {
+    const { createSession } = await import('../src/session')
+    const actor = { actorId: 'a1', role: 'OPERATOR', storeId: null, driverId: null }
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify(actor), { status: 200, headers: { 'Content-Type': 'application/json' } })))
+    sessionStorage.setItem(SESSION_KEY, JSON.stringify({ token: 'old', expiresAt: '2099-01-01T00:00:00Z' }))
+    const session = createSession()
+    expect(await session.restore()).toBe(true)
+    expect(JSON.parse(sessionStorage.getItem(SESSION_KEY)!)).toEqual({ accessToken: 'old', expiresAt: '2099-01-01T00:00:00Z', actor })
+    vi.unstubAllGlobals()
   })
 })

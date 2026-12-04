@@ -23,7 +23,9 @@ export function createSession(storage: Storage = sessionStorage) {
     try {
       const saved = readSharedSession(storage)
       if (!saved) { logout(); return false }
-      state.token = saved.accessToken; state.expiresAt = saved.expiresAt; scheduleExpiry(); const actor = await api.me(); if (current !== generation) return false; state.actor = actor; return true
+      state.token = saved.accessToken; state.expiresAt = saved.expiresAt; scheduleExpiry(); const actor = await api.me(); if (current !== generation) return false; state.actor = actor
+      // Regrava no formato compartilhado, com o ator: uma sessão antiga ({ token, expiresAt }) passa a valer também em Frota e Entregas.
+      writeSharedSession({ accessToken: saved.accessToken, expiresAt: saved.expiresAt, actor }, storage); return true
     } catch (error) { if (current !== generation) return false; logout(); if (!(error instanceof ApiError && error.problem.status === 401)) throw error }
   }
   return { state, api, login, logout, restore }

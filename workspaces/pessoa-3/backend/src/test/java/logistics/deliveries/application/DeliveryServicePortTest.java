@@ -120,6 +120,48 @@ class DeliveryServicePortTest {
   }
 
   @Test
+  @DisplayName("getMyDeliveries orders stops before paginating a route split across pages")
+  void testMyDeliveriesOrdersStopsAcrossPages() {
+    UUID driverId = UUID.randomUUID();
+    UUID routeId = UUID.randomUUID();
+    UUID first = UUID.randomUUID();
+    UUID second = UUID.randomUUID();
+    UUID third = UUID.randomUUID();
+    fakeRoutes.register(
+        new RouteSnapshot(
+            routeId,
+            UUID.randomUUID(),
+            UUID.randomUUID(),
+            RouteStatus.ASSIGNED,
+            List.of(first, second, third),
+            driverId,
+            UUID.randomUUID(),
+            null));
+    // A criação não segue a ordem das paradas: o banco devolve 2ª, 3ª, 1ª.
+    java.time.Instant base = java.time.Instant.parse("2026-11-14T12:00:00Z");
+    deliveryRepository.save(delivery(first, routeId, base));
+    deliveryRepository.save(delivery(third, routeId, base.plusSeconds(60)));
+    deliveryRepository.save(delivery(second, routeId, base.plusSeconds(120)));
+    fakeActor.asDriver(driverId);
+
+    DeliveryPage firstPage = deliveryService.getMyDeliveries(0, 2);
+    DeliveryPage secondPage = deliveryService.getMyDeliveries(1, 2);
+
+    assertEquals(
+        List.of(first, second), firstPage.items().stream().map(DriverDelivery::orderId).toList());
+    assertEquals(List.of(1, 2), firstPage.items().stream().map(DriverDelivery::stopSequence).toList());
+    assertEquals(List.of(third), secondPage.items().stream().map(DriverDelivery::orderId).toList());
+    assertEquals(3, secondPage.items().get(0).stopSequence());
+    assertEquals(3, firstPage.totalItems());
+    assertTrue(deliveryService.getMyDeliveries(2, 2).items().isEmpty());
+  }
+
+  private static Delivery delivery(UUID orderId, UUID routeId, java.time.Instant createdAt) {
+    return new Delivery(
+        UUID.randomUUID(), orderId, routeId, DeliveryStatus.ASSIGNED, null, createdAt, createdAt);
+  }
+
+  @Test
   @DisplayName("assignRoute assigns route to an existing PENDING delivery")
   void testAssignRouteSuccess() {
     deliveryService.ensureCreated(canonicalOrderId, UUID.randomUUID());
@@ -254,8 +296,13 @@ class DeliveryServicePortTest {
 
     @Override
     public List<Delivery> findByRouteIds(List<UUID> routeIds, int offset, int limit) {
+      // Mesma ordem da consulta real: created_at DESC, id DESC.
       return deliveries.values().stream()
           .filter(d -> routeIds.contains(d.getRouteId()))
+          .sorted(
+              java.util.Comparator.comparing(Delivery::getCreatedAt)
+                  .thenComparing(Delivery::getId)
+                  .reversed())
           .skip(offset)
           .limit(limit)
           .toList();
