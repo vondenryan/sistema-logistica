@@ -8,10 +8,16 @@ import runpy
 import sys
 from urllib.error import HTTPError
 from urllib.parse import urljoin
-from urllib.request import urlopen
+from urllib.request import Request, urlopen
 from uuid import uuid4
 
+from jsonschema import Draft202012Validator, FormatChecker
+
 root = Path(__file__).resolve().parents[1]
+problem_schema = root / "workspaces/pessoa-1/contract-tests/schemas/problem.json"
+problem_validator = Draft202012Validator(
+    json.loads(problem_schema.read_text()), format_checker=FormatChecker()
+)
 gateway = os.environ.get("P2_SMOKE_URL", "http://127.0.0.1:18000").rstrip("/")
 os.environ["P2_SMOKE_URL"] = gateway
 p2 = runpy.run_path(str(root / "workspaces/pessoa-2/scripts/smoke-integration.py"))
@@ -110,6 +116,30 @@ def lifecycle():
     state = json.loads(Path(os.environ["INTEGRATION_FIXTURE_FILE"]).read_text())
     recipient = f"cliente-{uuid4().hex}@example.invalid"
 
+    for method, status, code in (
+        ("PUT", 405, "METHOD_NOT_ALLOWED"),
+        ("POST", 415, "UNSUPPORTED_MEDIA_TYPE"),
+    ):
+        invalid = Request(
+            gateway + "/api/v1/orders",
+            data=b"{}",
+            method=method,
+            headers={"Authorization": f"Bearer {operator}", "Content-Type": "text/plain"},
+        )
+        try:
+            with urlopen(invalid, timeout=15) as response:
+                raise AssertionError(f"{method} /orders returned HTTP {response.status}")
+        except HTTPError as error:
+            with error:
+                assert error.code == status
+                assert error.headers.get_content_type() == "application/problem+json"
+                if status == 405:
+                    methods = {value.strip() for value in error.headers["Allow"].split(",")}
+                    assert {"GET", "POST"} <= methods
+                problem = json.load(error)
+                problem_validator.validate(problem)
+                assert problem["status"] == status and problem["code"] == code
+
     def order_payload(email=None):
         return {
             "storeId": state["store"], "originId": state["origin"],
@@ -146,6 +176,16 @@ def lifecycle():
     _, rejected = request("/orders", token=operator, body={"originId": "not-a-uuid"},
                           statuses=(400,), code="VALIDATION_ERROR")
     assert rejected["details"] == [{"field": "originId", "reason": "INVALID_VALUE"}]
+
+    for field, payload in (
+        ("body", {"extraField": True}),
+        ("destination", {"destination": {"extraField": True}}),
+        ("items.0", {"items": [{"extraField": True}]}),
+    ):
+        _, problem = request("/orders", token=operator, body=payload,
+                             statuses=(400,), code="VALIDATION_ERROR")
+        problem_validator.validate(problem)
+        assert problem["details"] == [{"field": field, "reason": "UNKNOWN_FIELD"}]
 
     for overrides, field, reason in (
         ({"storeId": str(uuid4())}, "storeId", "STORE_NOT_FOUND"),

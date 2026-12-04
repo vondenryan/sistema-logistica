@@ -21,7 +21,16 @@ const fieldMessages: Record<string, string> = {
   STORE_INACTIVE: 'A loja informada está inativa.',
   ORIGIN_INACTIVE: 'A origem informada está inativa.',
 }
-function message(e: unknown) { if (e instanceof ApiError) { if (e.problem.status === 401 && state.token) session.logout(); const fields = (e.problem.details || []).map(d => fieldMessages[d.reason] ?? `${d.field}: ${d.reason}`).join(' · '); return [e.problem.detail || e.problem.title, fields, e.problem.traceId ? `Referência: ${e.problem.traceId}` : ''].filter(Boolean).join(' · ') } return e instanceof Error ? e.message : 'Não foi possível concluir a operação.' }
+function message(e: unknown) {
+  if (e instanceof ApiError) {
+    if (e.problem.status === 401 && state.token) session.logout()
+    const fields = e.routingMessage ? '' : (e.problem.details ?? [])
+      .map(d => fieldMessages[d.reason] ?? `${d.field}: ${d.reason}`).join(' · ')
+    const reference = e.problem.traceId ? `Referência: ${e.problem.traceId}` : ''
+    return [e.message, fields, reference].filter(Boolean).join(' · ')
+  }
+  return e instanceof Error ? e.message : 'Não foi possível concluir a operação.'
+}
 async function run(fn: () => Promise<void>) { const actor = state.actor, token = state.token, version = contextVersion, operation = ++operationVersion; busy.value = true; error.value = ''; notice.value = ''; try { await fn() } catch (e) { if (operation === operationVersion && version === contextVersion && (!actor || (state.actor === actor && state.token === token))) error.value = message(e) } finally { if (operation === operationVersion) busy.value = false } }
 function activeRequest() { const actor = state.actor, token = state.token, version = contextVersion; return () => !!actor && state.actor === actor && state.token === token && version === contextVersion }
 async function load() { await run(async () => { const active = activeRequest(); const result = await api.list(page.value); if (!active()) return; orders.value = result.items; total.value = result.totalItems; view.value = 'list' }) }
@@ -62,7 +71,20 @@ function payload(): OrderInput {
     ...(recipientEmail ? { recipientEmail } : {}), items }
 }
 
-async function save() { await run(async () => { const active = activeRequest(); const result = editing.value && selected.value ? await api.update(selected.value.orderId, payload()) : await api.create(payload()); if (!active()) return; selected.value = result; quote.value = null; view.value = 'detail'; notice.value = editing.value ? 'Rascunho atualizado.' : 'Pedido criado.' }) }
+async function save() {
+  await run(async () => {
+    const active = activeRequest()
+    const result = editing.value && selected.value
+      ? await api.update(selected.value.orderId, payload())
+      : await api.create(payload())
+    if (!active()) return
+    selected.value = result
+    quote.value = null
+    orderRouteId.value = null
+    view.value = 'detail'
+    notice.value = editing.value ? 'Rascunho atualizado.' : 'Pedido criado.'
+  })
+}
 async function open(id: string) {
   await run(async () => {
     const active = activeRequest()

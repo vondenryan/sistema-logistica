@@ -47,6 +47,12 @@ Use `sprint4-operator@example.invalid` para administrar e `sprint4-driver@exampl
 
 ## Validar
 
+Instale a dependência dos testes de contrato no mesmo ambiente Python que executará o smoke integrado. Ele usa o schema v1 para validar as respostas de erro do gateway.
+
+```sh
+python3 -m pip install -r workspaces/pessoa-1/contract-tests/requirements.txt
+```
+
 Na raiz, após o build, rode `bash integration/verify.sh` com Python 3, OpenSSL, curl e `pdftotext` instalados. O script usa um projeto Compose descartável, portas locais 18000 e 18025 e uma resposta OSRM determinística. Use `TEST_GATEWAY_PORT` e `TEST_MAILPIT_PORT` para trocar essas portas. O smoke cadastra os recursos, testa autorização e rastreamento, confirma a entrega, confere notificações e PDFs e faz duas rotas disputarem o par liberado. Em seguida restaura uma cópia do banco com dados e histórico Flyway e compara os checksums e as reservas após reiniciar. Ele limpa os recursos descartáveis ao terminar.
 
 Para validar também a navegação no Chromium, instale Playwright para Python e seu navegador, depois execute `RUN_BROWSER_SMOKE=1 bash integration/verify.sh`. Com Chromium instalado no sistema, use `CHROMIUM_PATH` com o caminho do executável.

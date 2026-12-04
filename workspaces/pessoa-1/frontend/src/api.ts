@@ -23,9 +23,12 @@ const routingErrors: Record<string, string> = {
 }
 
 export class ApiError extends Error {
+  readonly routingMessage: string | undefined
+
   constructor(public problem: ProblemDetail) {
     const routingMessage = problem.details?.map(detail => routingErrors[detail.reason]).find(Boolean)
     super(routingMessage || problem.detail || problem.title)
+    this.routingMessage = routingMessage
   }
 }
 export class Api {

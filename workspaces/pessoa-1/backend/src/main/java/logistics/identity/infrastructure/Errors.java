@@ -61,13 +61,17 @@ class Errors {
     String field = "body";
     String reason = "MALFORMED_REQUEST";
     if (error.getCause() instanceof JsonMappingException mapping) {
-      reason = mapping instanceof UnrecognizedPropertyException ? "UNKNOWN_FIELD" : "INVALID_VALUE";
+      boolean unknownField = mapping instanceof UnrecognizedPropertyException;
+      reason = unknownField ? "UNKNOWN_FIELD" : "INVALID_VALUE";
       var parts = new ArrayList<String>();
-      for (var entry : mapping.getPath()) {
+      var path = mapping.getPath();
+      int knownLength = unknownField ? path.size() - 1 : path.size();
+      for (int i = 0; i < knownLength; i++) {
+        var entry = path.get(i);
         String name = entry.getFieldName();
         if (name == null && entry.getIndex() >= 0) {
           parts.add(Integer.toString(entry.getIndex()));
-        } else if (name != null && !(mapping instanceof UnrecognizedPropertyException)) {
+        } else if (name != null) {
           parts.add(name);
         }
       }
@@ -112,10 +116,25 @@ class Errors {
   @ExceptionHandler(Exception.class)
   ResponseEntity<ProblemDetail> other(Exception e) {
     if (e instanceof ErrorResponse response) {
-      return ResponseEntity.status(response.getStatusCode())
+      var status = response.getStatusCode();
+      var problem = response.getBody();
+      var knownStatus = HttpStatus.resolve(status.value());
+      var properties = problem.getProperties();
+      if (properties == null || !properties.containsKey("code")) {
+        problem.setProperty(
+            "code", knownStatus != null ? knownStatus.name() : "HTTP_" + status.value());
+      }
+      if (properties == null || !properties.containsKey("details")) {
+        problem.setProperty("details", List.of());
+      }
+      if (problem.getDetail() == null || problem.getDetail().isBlank()) {
+        problem.setDetail(
+            problem.getTitle() != null ? problem.getTitle() : "HTTP " + status.value());
+      }
+      return ResponseEntity.status(status)
           .headers(response.getHeaders())
           .contentType(MediaType.APPLICATION_PROBLEM_JSON)
-          .body(response.getBody());
+          .body(problem);
     }
     return ResponseEntity.internalServerError()
         .contentType(MediaType.APPLICATION_PROBLEM_JSON)
