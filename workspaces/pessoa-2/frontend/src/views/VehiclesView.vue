@@ -163,7 +163,7 @@ async function saveVehicle() {
     closeForm()
     await loadVehicles()
   } catch (error) {
-    formError.value = formatFleetError(error, 'Já existe um veículo com esse identifier.')
+    formError.value = formatFleetError(error, 'Já existe um veículo com essa identificação.')
   } finally {
     saving.value = false
   }

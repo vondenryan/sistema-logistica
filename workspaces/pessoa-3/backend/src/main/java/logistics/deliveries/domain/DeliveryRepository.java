@@ -19,6 +19,13 @@ public interface DeliveryRepository {
 
   long countByRouteIds(List<UUID> routeIds);
 
+  /**
+   * Rotas cujas entregas cruzam a janela {@code [offset, offset + limit)} da listagem agrupada por
+   * rota (rota com a entrega mais recente primeiro). Lê só uma linha por rota da janela, não as
+   * entregas do histórico.
+   */
+  List<DeliveryRouteGroup> findRouteGroupsInWindow(List<UUID> routeIds, long offset, int limit);
+
   void recordEvent(DeliveryEvent event);
 
   List<DeliveryEvent> findEventsByDeliveryId(UUID deliveryId);

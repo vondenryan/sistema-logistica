@@ -1,3 +1,4 @@
+import { fieldIssues, problemMessage } from '../../../ui/problems'
 import { clearSession, devActorHeaders, session, type Role } from './devActor'
 
 export interface Store {
@@ -389,32 +390,5 @@ export function formatApiError(error: unknown): string {
   if (!(error instanceof ApiError)) {
     return error instanceof Error ? error.message : 'Ocorreu um erro inesperado.'
   }
-
-  const parts = [`Código ${error.code}: ${error.message}`]
-  const details = formatProblemDetails(error.details)
-  if (details.length > 0) {
-    parts.push(details.join(' '))
-  }
-  return parts.join(' — ')
-}
-
-function formatProblemDetails(value: unknown): string[] {
-  if (!Array.isArray(value)) {
-    return value === undefined ? [] : [JSON.stringify(value)]
-  }
-
-  return value.map((item: unknown) => {
-    if (typeof item !== 'object' || item === null) {
-      return String(item)
-    }
-    const detail = item as Record<string, unknown>
-    const field = typeof detail.field === 'string' ? `${detail.field}: ` : ''
-    const message =
-      typeof detail.message === 'string'
-        ? detail.message
-        : typeof detail.reason === 'string'
-          ? detail.reason
-          : JSON.stringify(item)
-    return `${field}${message}`
-  })
+  return [problemMessage(error), ...fieldIssues(error.details)].join(' ')
 }

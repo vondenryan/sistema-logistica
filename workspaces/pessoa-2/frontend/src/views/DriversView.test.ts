@@ -100,8 +100,8 @@ describe('tela de motoristas', () => {
     await wrapper.get('.store-form-panel form').trigger('submit')
     await flushPromises()
 
-    expect(wrapper.get('[role="alert"]').text()).toContain('HTTP 404')
-    expect(wrapper.get('[role="alert"]').text()).toContain('NOT_FOUND')
+    expect(wrapper.get('[role="alert"]').text()).toContain('Não encontramos o registro solicitado')
+    expect(wrapper.get('[role="alert"]').text()).not.toContain('NOT_FOUND')
   })
 
   it('navega páginas usando os parâmetros da API', async () => {

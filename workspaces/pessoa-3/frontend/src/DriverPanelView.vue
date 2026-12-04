@@ -4,10 +4,36 @@ import {
   ApiError,
   deliveriesApi,
   type DeliveryEvent,
-  type DeliverySnapshot
+  type DeliverySnapshot,
+  type DeliveryStatus,
+  type DriverDelivery
 } from './api'
 
-const deliveries = ref<DeliverySnapshot[]>([])
+const statusLabels: Record<DeliveryStatus, string> = {
+  PENDING: 'Aguardando rota',
+  ASSIGNED: 'Pronta para sair',
+  IN_TRANSIT: 'Em trânsito',
+  FAILED_ATTEMPT: 'Tentativa sem sucesso',
+  DELIVERED: 'Entregue',
+  CANCELLED: 'Cancelada'
+}
+
+// Motivos gravados pelo sistema (em inglês no backend) aparecem traduzidos no histórico.
+function eventReason(reason: string | null): string | null {
+  if (!reason) return null
+  if (reason === 'Order confirmed, delivery created') return 'Pedido confirmado e entrega criada'
+  if (reason.startsWith('Route assigned:')) return 'Entrega incluída em uma rota'
+  return reason
+}
+
+function mapUrl(item: DriverDelivery): string | null {
+  const lat = item.destination?.latitude
+  const lon = item.destination?.longitude
+  if (lat == null || lon == null) return null
+  return `https://www.openstreetmap.org/?mlat=${lat}&mlon=${lon}#map=17/${lat}/${lon}`
+}
+
+const deliveries = ref<DriverDelivery[]>([])
 const totalItems = ref(0)
 const currentPage = ref(0)
 const pageSize = 20
@@ -104,7 +130,8 @@ async function complete(deliveryId: string) {
 function replaceDelivery(updated: DeliverySnapshot) {
   const idx = deliveries.value.findIndex((d) => d.deliveryId === updated.deliveryId)
   if (idx >= 0) {
-    deliveries.value[idx] = updated
+    // Os comandos devolvem só o snapshot; os dados de destino vêm da listagem.
+    deliveries.value[idx] = { ...deliveries.value[idx], ...updated }
   }
 }
 
@@ -122,15 +149,6 @@ onMounted(() => loadDeliveries())
       </div>
     </div>
 
-    <nav aria-label="Paginação das entregas" class="actions-row">
-      <button class="btn btn-secondary" :disabled="loading || currentPage === 0" @click="loadDeliveries(currentPage - 1)">
-        Anterior
-      </button>
-      <span aria-live="polite">Página {{ currentPage + 1 }} de {{ totalPages }}</span>
-      <button class="btn btn-secondary" :disabled="loading || currentPage + 1 >= totalPages" @click="loadDeliveries(currentPage + 1)">
-        Próxima
-      </button>
-    </nav>
 
     <div v-if="errorMessage" class="alert-error" role="alert">
       {{ errorMessage }}
@@ -148,16 +166,23 @@ onMounted(() => loadDeliveries())
     >
       <div class="card-head">
         <div>
-          <strong>Entrega</strong>
-          <div>UUID da entrega <code>{{ item.deliveryId }}</code></div>
-          <div>UUID do pedido <code>{{ item.orderId }}</code></div>
+          <p class="stop-label">
+            {{ item.stopSequence ? `Parada ${item.stopSequence} de ${item.stopCount}` : 'Entrega' }}
+          </p>
+          <h3 class="recipient">{{ item.recipientName || 'Destinatário não informado' }}</h3>
+          <address v-if="item.destination" class="destination">
+            {{ item.destination.line1 }}<template v-if="item.destination.line2">, {{ item.destination.line2 }}</template><br />
+            {{ item.destination.city }} / {{ item.destination.state }}<template v-if="item.destination.postalCode"> · CEP {{ item.destination.postalCode }}</template>
+          </address>
+          <p v-else class="delivery-meta">Endereço indisponível no momento.</p>
+          <a v-if="mapUrl(item)" class="link" :href="mapUrl(item)!" target="_blank" rel="noopener">Abrir no mapa ↗</a>
           <div class="delivery-meta">
-            Atualizado em
-            {{ new Date(item.updatedAt).toLocaleString('pt-BR') }}
+            Pedido <code :title="item.orderId">#{{ item.orderId.slice(0, 8) }}</code>
+            · atualizado em {{ new Date(item.updatedAt).toLocaleString('pt-BR') }}
           </div>
         </div>
         <span :class="['status-badge', `status-${item.status}`]">
-          {{ item.status }}
+          {{ statusLabels[item.status] ?? item.status }}
         </span>
       </div>
 
@@ -222,13 +247,23 @@ onMounted(() => loadDeliveries())
           class="milestone-item"
         >
           <div>
-            <strong>{{ ev.toStatus }}</strong>
-            <span v-if="ev.reason"> — {{ ev.reason }}</span>
+            <strong>{{ statusLabels[ev.toStatus] ?? ev.toStatus }}</strong>
+            <span v-if="eventReason(ev.reason)"> — {{ eventReason(ev.reason) }}</span>
             <span v-if="ev.receiverName"> — Recebedor: {{ ev.receiverName }}</span>
           </div>
           <small>{{ new Date(ev.occurredAt).toLocaleString('pt-BR') }}</small>
         </li>
       </ul>
     </article>
+
+    <nav v-if="totalPages > 1" aria-label="Paginação das entregas" class="actions-row">
+      <button class="btn btn-secondary" :disabled="loading || currentPage === 0" @click="loadDeliveries(currentPage - 1)">
+        Anterior
+      </button>
+      <span aria-live="polite">Página {{ currentPage + 1 }} de {{ totalPages }}</span>
+      <button class="btn btn-secondary" :disabled="loading || currentPage + 1 >= totalPages" @click="loadDeliveries(currentPage + 1)">
+        Próxima
+      </button>
+    </nav>
   </section>
 </template>

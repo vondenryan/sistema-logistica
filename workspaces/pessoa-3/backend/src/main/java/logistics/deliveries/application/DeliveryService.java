@@ -15,13 +15,19 @@ import contracts.v1.OrderStatus;
 import contracts.v1.Role;
 import contracts.v1.RouteSnapshot;
 import contracts.v1.RouteSnapshotPort;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.function.Supplier;
 import logistics.deliveries.domain.Delivery;
 import logistics.deliveries.domain.DeliveryEvent;
 import logistics.deliveries.domain.DeliveryRepository;
+import logistics.deliveries.domain.DeliveryRouteGroup;
 import logistics.notifications.application.NotificationService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -323,12 +329,32 @@ public class DeliveryService implements DeliveryCommandPort, DeliveryStatusPort 
       return new DeliveryPage(List.of(), page, size, 0L);
     }
 
-    int offset = (int) ((long) page * size);
-    List<DeliverySnapshot> items =
-        deliveryRepository.findByRouteIds(driverRouteIds, offset, size).stream()
-            .map(Delivery::toSnapshot)
-            .toList();
+    // A ordem das paradas vem da rota (P1) e não está no banco de entregas. O banco pagina por
+    // rota (rota com a entrega mais recente primeiro) e devolve só as rotas que cruzam a página;
+    // cada uma tem no máximo 10 pedidos, então só essas entregas são carregadas e ordenadas.
     long totalItems = deliveryRepository.countByRouteIds(driverRouteIds);
+    long offset = (long) page * size;
+    if (offset >= totalItems) {
+      return new DeliveryPage(List.of(), page, size, totalItems);
+    }
+    Map<UUID, RouteSnapshot> routes = new HashMap<>();
+    List<DriverDelivery> items = new ArrayList<>();
+    for (DeliveryRouteGroup group :
+        deliveryRepository.findRouteGroupsInWindow(driverRouteIds, offset, size)) {
+      // Ordenação estável: entregas sem posição conhecida ficam no fim, na ordem do banco.
+      List<DriverDelivery> ordered =
+          deliveryRepository.findByRouteId(group.routeId()).stream()
+              .map(Delivery::toSnapshot)
+              .map(delivery -> toDriverDelivery(delivery, routes))
+              .sorted(
+                  Comparator.comparing(
+                      DriverDelivery::stopSequence,
+                      Comparator.nullsLast(Comparator.naturalOrder())))
+              .toList();
+      int from = (int) (Math.max(offset, group.firstIndex()) - group.firstIndex());
+      int to = (int) Math.min(offset + size - group.firstIndex(), ordered.size());
+      if (from < to) items.addAll(ordered.subList(from, to));
+    }
     return new DeliveryPage(items, page, size, totalItems);
   }
 
@@ -354,6 +380,39 @@ public class DeliveryService implements DeliveryCommandPort, DeliveryStatusPort 
 
     validateActorAccess(actor, delivery);
     return deliveryRepository.findEventsByDeliveryId(deliveryId);
+  }
+
+  private DriverDelivery toDriverDelivery(
+      DeliverySnapshot delivery, Map<UUID, RouteSnapshot> routes) {
+    OrderSnapshot order = readOrNull(() -> orderSnapshotPort.getById(delivery.orderId()));
+    RouteSnapshot route =
+        delivery.routeId() == null
+            ? null
+            : routes.computeIfAbsent(
+                delivery.routeId(), id -> readOrNull(() -> routeSnapshotPort.getById(id)));
+    Integer stopSequence = null;
+    Integer stopCount = null;
+    if (route != null && route.orderIds() != null) {
+      int index = route.orderIds().indexOf(delivery.orderId());
+      stopSequence = index >= 0 ? index + 1 : null;
+      stopCount = route.orderIds().size();
+    }
+    return DriverDelivery.of(
+        delivery,
+        order == null ? null : order.recipientName(),
+        order == null ? null : order.destination(),
+        stopSequence,
+        stopCount);
+  }
+
+  /** Dados de exibição são opcionais: um pedido ou rota ausente não derruba o painel. */
+  private static <T> T readOrNull(Supplier<T> read) {
+    try {
+      return read.get();
+    } catch (ContractException e) {
+      if ("NOT_FOUND".equals(e.code())) return null;
+      throw e;
+    }
   }
 
   private boolean belongsToDriver(UUID routeId, UUID driverId) {

@@ -120,6 +120,87 @@ class DeliveryServicePortTest {
   }
 
   @Test
+  @DisplayName("getMyDeliveries orders stops before paginating a route split across pages")
+  void testMyDeliveriesOrdersStopsAcrossPages() {
+    UUID driverId = UUID.randomUUID();
+    UUID routeId = UUID.randomUUID();
+    UUID first = UUID.randomUUID();
+    UUID second = UUID.randomUUID();
+    UUID third = UUID.randomUUID();
+    fakeRoutes.register(
+        new RouteSnapshot(
+            routeId,
+            UUID.randomUUID(),
+            UUID.randomUUID(),
+            RouteStatus.ASSIGNED,
+            List.of(first, second, third),
+            driverId,
+            UUID.randomUUID(),
+            null));
+    // A criação não segue a ordem das paradas: o banco devolve 2ª, 3ª, 1ª.
+    java.time.Instant base = java.time.Instant.parse("2026-11-14T12:00:00Z");
+    deliveryRepository.save(delivery(first, routeId, base));
+    deliveryRepository.save(delivery(third, routeId, base.plusSeconds(60)));
+    deliveryRepository.save(delivery(second, routeId, base.plusSeconds(120)));
+    fakeActor.asDriver(driverId);
+
+    DeliveryPage firstPage = deliveryService.getMyDeliveries(0, 2);
+    DeliveryPage secondPage = deliveryService.getMyDeliveries(1, 2);
+
+    assertEquals(
+        List.of(first, second), firstPage.items().stream().map(DriverDelivery::orderId).toList());
+    assertEquals(List.of(1, 2), firstPage.items().stream().map(DriverDelivery::stopSequence).toList());
+    assertEquals(List.of(third), secondPage.items().stream().map(DriverDelivery::orderId).toList());
+    assertEquals(3, secondPage.items().get(0).stopSequence());
+    assertEquals(3, firstPage.totalItems());
+    assertTrue(deliveryService.getMyDeliveries(2, 2).items().isEmpty());
+  }
+
+  @Test
+  @DisplayName("getMyDeliveries loads only the routes on the page for a long driver history")
+  void testMyDeliveriesLoadsOnlyPageRoutes() {
+    UUID driverId = UUID.randomUUID();
+    java.time.Instant base = java.time.Instant.parse("2026-11-01T12:00:00Z");
+    List<List<UUID>> routeOrders = new ArrayList<>();
+    List<UUID> routeIds = new ArrayList<>();
+    // 6 rotas antigas com 3 paradas cada (18 entregas); a mais recente é criada por último.
+    for (int r = 0; r < 6; r++) {
+      UUID routeId = UUID.randomUUID();
+      List<UUID> orders = List.of(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID());
+      fakeRoutes.register(
+          new RouteSnapshot(
+              routeId, UUID.randomUUID(), UUID.randomUUID(), RouteStatus.COMPLETED, orders,
+              driverId, UUID.randomUUID(), null));
+      // Criadas na ordem 3ª, 1ª, 2ª parada.
+      int[] creation = {2, 0, 1};
+      for (int i = 0; i < 3; i++) {
+        deliveryRepository.save(
+            delivery(orders.get(creation[i]), routeId, base.plusSeconds(600L * r + i)));
+      }
+      routeOrders.add(orders);
+      routeIds.add(routeId);
+    }
+    fakeActor.asDriver(driverId);
+
+    // Página de 4 itens a partir do item 4: 2ª e 3ª paradas da rota mais nova-1 e 1ª e 2ª da seguinte.
+    DeliveryPage page = deliveryService.getMyDeliveries(1, 4);
+
+    List<UUID> newestMinus1 = routeOrders.get(4);
+    List<UUID> newestMinus2 = routeOrders.get(3);
+    assertEquals(
+        List.of(newestMinus1.get(1), newestMinus1.get(2), newestMinus2.get(0), newestMinus2.get(1)),
+        page.items().stream().map(DriverDelivery::orderId).toList());
+    assertEquals(18, page.totalItems());
+    assertEquals(List.of(routeIds.get(4), routeIds.get(3)), deliveryRepository.loadedRoutes);
+    assertEquals(0, deliveryRepository.bulkLoads);
+  }
+
+  private static Delivery delivery(UUID orderId, UUID routeId, java.time.Instant createdAt) {
+    return new Delivery(
+        UUID.randomUUID(), orderId, routeId, DeliveryStatus.ASSIGNED, null, createdAt, createdAt);
+  }
+
+  @Test
   @DisplayName("assignRoute assigns route to an existing PENDING delivery")
   void testAssignRouteSuccess() {
     deliveryService.ensureCreated(canonicalOrderId, UUID.randomUUID());
@@ -221,6 +302,8 @@ class DeliveryServicePortTest {
   // In-memory fake repository for fast isolated unit tests
   private static class InMemoryDeliveryRepository implements DeliveryRepository {
     final Map<UUID, Delivery> deliveries = new HashMap<>();
+    final List<UUID> loadedRoutes = new ArrayList<>();
+    int bulkLoads;
     final Map<UUID, Delivery> byOrderId = new HashMap<>();
     final List<DeliveryEvent> events = new ArrayList<>();
 
@@ -247,6 +330,7 @@ class DeliveryServicePortTest {
 
     @Override
     public List<Delivery> findByRouteId(UUID routeId) {
+      loadedRoutes.add(routeId);
       return deliveries.values().stream()
           .filter(d -> routeId.equals(d.getRouteId()))
           .toList();
@@ -254,8 +338,14 @@ class DeliveryServicePortTest {
 
     @Override
     public List<Delivery> findByRouteIds(List<UUID> routeIds, int offset, int limit) {
+      bulkLoads++;
+      // Mesma ordem da consulta real: created_at DESC, id DESC.
       return deliveries.values().stream()
           .filter(d -> routeIds.contains(d.getRouteId()))
+          .sorted(
+              java.util.Comparator.comparing(Delivery::getCreatedAt)
+                  .thenComparing(Delivery::getId)
+                  .reversed())
           .skip(offset)
           .limit(limit)
           .toList();
@@ -264,6 +354,12 @@ class DeliveryServicePortTest {
     @Override
     public long countByRouteIds(List<UUID> routeIds) {
       return deliveries.values().stream().filter(d -> routeIds.contains(d.getRouteId())).count();
+    }
+
+    @Override
+    public List<logistics.deliveries.domain.DeliveryRouteGroup> findRouteGroupsInWindow(
+        List<UUID> routeIds, long offset, int limit) {
+      return InMemoryRouteGroups.window(deliveries.values(), routeIds, offset, limit);
     }
 
     @Override

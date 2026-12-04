@@ -309,7 +309,7 @@ CRUD de atualização/listagem/remoção lógica segue os mesmos DTOs de recurso
 
 | Método e endpoint | Request | Response | HTTP | Autorização |
 |---|---|---|---|---|
-| `GET /api/v1/deliveries/my` | `page,size` | página `DeliverySnapshot` | 200,401,403 | DRIVER autenticado |
+| `GET /api/v1/deliveries/my` | `page,size` | página de `DeliverySnapshot` acrescido de `recipientName`, `destination` (`AddressSnapshot`), `stopSequence` e `stopCount` (nulos quando o pedido ou a rota não puderem ser lidos) | 200,401,403 | DRIVER autenticado |
 | `PATCH /api/v1/deliveries/{deliveryId}/status` | `{status: "IN_TRANSIT"|"FAILED_ATTEMPT"|"ASSIGNED",reason?:string}` | `DeliverySnapshot` | 200,400,401,403,404,409 | DRIVER atribuído ou OPERATOR |
 | `POST /api/v1/deliveries/{deliveryId}/complete` | `{receiverName:string}` | `DeliverySnapshot` | 200,400,401,403,404,409 | DRIVER atribuído ou OPERATOR |
 | `GET /api/v1/tracking/{code}` | código público, sem JWT | `PublicTrackingView` | 200,404,429 | público; rate limit |

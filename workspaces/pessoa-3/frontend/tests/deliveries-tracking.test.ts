@@ -129,11 +129,11 @@ describe('DriverPanelView', () => {
     await flushPromises()
 
     expect(wrapper.text()).toContain('Minhas Entregas (1)')
-    expect(wrapper.text()).toContain('ASSIGNED')
+    expect(wrapper.text()).toContain('Pronta para sair')
 
     await wrapper.find('button.btn-primary').trigger('click')
     await flushPromises()
-    expect(wrapper.text()).toContain('IN_TRANSIT')
+    expect(wrapper.text()).toContain('Em trânsito')
 
     // Trying to complete without receiverName triggers local validation
     await wrapper.find('button.btn-success').trigger('click')
@@ -143,9 +143,58 @@ describe('DriverPanelView', () => {
     await wrapper.find('button.btn-success').trigger('click')
     await flushPromises()
 
-    expect(wrapper.text()).toContain('DELIVERED')
+    expect(wrapper.text()).toContain('Entregue')
     expect(wrapper.text()).toContain('Maria Silva')
   })
+  it('shows stop order, recipient and destination instead of raw identifiers', async () => {
+    const orderId = '44444444-4444-4444-8444-444444444444'
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValueOnce(
+        jsonResponse({
+          items: [
+            {
+              deliveryId: '55555555-5555-4555-8555-555555555555',
+              orderId,
+              routeId: '66666666-6666-4666-8666-666666666666',
+              status: 'ASSIGNED',
+              updatedAt: '2026-11-14T12:00:00.000Z',
+              receiverName: null,
+              recipientName: 'Ana Souza',
+              destination: {
+                line1: 'Rua das Flores, 10',
+                line2: 'Sala 2',
+                city: 'Joinville',
+                state: 'SC',
+                postalCode: '89200-000',
+                country: 'BR',
+                latitude: -26.3,
+                longitude: -48.8
+              },
+              stopSequence: 2,
+              stopCount: 3
+            }
+          ],
+          page: 0,
+          size: 20,
+          totalItems: 1
+        })
+      )
+    )
+
+    const wrapper = mount(DriverPanelView)
+    await flushPromises()
+
+    const card = wrapper.get('article').text()
+    expect(card).toContain('Parada 2 de 3')
+    expect(card).toContain('Ana Souza')
+    expect(card).toContain('Rua das Flores, 10, Sala 2')
+    expect(card).toContain('Joinville / SC · CEP 89200-000')
+    expect(card).toContain('Pronta para sair')
+    expect(card).not.toContain('55555555-5555')
+    expect(wrapper.get('a[href*="openstreetmap"]').attributes('href')).toContain('mlat=-26.3')
+  })
+
   it('navigates to the 21st delivery, updates it, refreshes the current page and returns', async () => {
     const firstItems = Array.from({ length: 20 }, (_, i) => ({
       deliveryId: `delivery-${i}`, orderId: `order-${i}`, routeId: 'route',
@@ -177,7 +226,7 @@ describe('DriverPanelView', () => {
     await wrapper.get('article button.btn-primary').trigger('click')
     await flushPromises()
     expect(fetchMock).toHaveBeenNthCalledWith(3, '/api/v1/deliveries/delivery-21/status', expect.objectContaining({ method: 'PATCH', body: JSON.stringify({ status: 'IN_TRANSIT' }) }))
-    expect(wrapper.get('article').text()).toContain('IN_TRANSIT')
+    expect(wrapper.get('article').text()).toContain('Em trânsito')
     await wrapper.get('.card button').trigger('click')
     await flushPromises()
     expect(fetchMock).toHaveBeenNthCalledWith(4, '/api/v1/deliveries/my?page=1&size=20')

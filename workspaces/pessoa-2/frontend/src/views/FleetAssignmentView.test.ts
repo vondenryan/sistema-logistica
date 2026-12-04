@@ -95,7 +95,7 @@ describe('tela de atribuição de frota', () => {
       },
       {
         error: new ApiError('Not found.', 404, 'NOT_FOUND', undefined),
-        message: 'Não foi encontrada uma atribuição, rota ou origem',
+        message: 'Esta rota ainda não tem motorista e veículo atribuídos',
       },
     ]
     for (const { error } of errors) {

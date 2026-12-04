@@ -1,4 +1,6 @@
 import { computed, shallowRef } from 'vue'
+import { loginMessage, problemMessage, type ProblemLike } from '../../../ui/problems'
+import { clearSharedSession, readSharedSession, writeSharedSession, type SharedActor } from '../../../ui/session'
 
 export type DeliveryStatus =
   | 'PENDING'
@@ -17,8 +19,27 @@ export interface DeliverySnapshot {
   receiverName: string | null
 }
 
+export interface AddressSnapshot {
+  line1: string
+  line2: string | null
+  city: string
+  state: string
+  postalCode: string | null
+  country: string
+  latitude: number | null
+  longitude: number | null
+}
+
+/** Item de GET /deliveries/my: a entrega mais os dados para chegar ao destino. */
+export interface DriverDelivery extends DeliverySnapshot {
+  recipientName?: string | null
+  destination?: AddressSnapshot | null
+  stopSequence?: number | null
+  stopCount?: number | null
+}
+
 export interface DeliveryPage {
-  items: DeliverySnapshot[]
+  items: DriverDelivery[]
   page: number
   size: number
   totalItems: number
@@ -73,30 +94,30 @@ export class ApiError extends Error {
   }
 }
 
-async function parseResponse<T>(res: Response): Promise<T> {
+async function parseResponse<T>(
+  res: Response,
+  describe: (problem: ProblemLike) => string = problemMessage
+): Promise<T> {
   if (res.ok) {
     return (await res.json()) as T
   }
-  let code = 'INTERNAL_ERROR'
-  let message = `Erro HTTP ${res.status}`
+  let problem: ProblemDetail = { status: res.status }
   try {
-    const problem = (await res.json()) as ProblemDetail
-    if (problem.code) code = problem.code
-    if (problem.detail) message = problem.detail
+    problem = { ...((await res.json()) as ProblemDetail), status: res.status }
   } catch {
     // keep generic fallback
   }
-  throw new ApiError(res.status, code, message)
+  throw new ApiError(res.status, problem.code ?? 'INTERNAL_ERROR', describe(problem))
 }
 
 interface DeliverySession {
   accessToken: string
   expiresAt: string
+  actor?: SharedActor | null
 }
 
 const session = shallowRef<DeliverySession | null>(null)
 const integratedSession = import.meta.env.MODE === 'integration'
-const sessionKey = 'logistica.entregas'
 let expiryTimer: ReturnType<typeof setTimeout> | undefined
 
 export const deliveryAuthenticated = computed(() => session.value !== null)
@@ -104,7 +125,7 @@ export const deliveryAuthenticated = computed(() => session.value !== null)
 export function clearDeliverySession() {
   clearTimeout(expiryTimer)
   session.value = null
-  if (integratedSession) sessionStorage.removeItem(sessionKey)
+  if (integratedSession) clearSharedSession()
 }
 
 export function setDeliverySession(next: DeliverySession) {
@@ -114,17 +135,15 @@ export function setDeliverySession(next: DeliverySession) {
   }
   clearDeliverySession()
   session.value = next
-  if (integratedSession) sessionStorage.setItem(sessionKey, JSON.stringify(next))
+  if (integratedSession) {
+    writeSharedSession({ accessToken: next.accessToken, expiresAt: next.expiresAt, actor: next.actor ?? null })
+  }
   expiryTimer = setTimeout(clearDeliverySession, remaining)
 }
 
 if (integratedSession) {
-  try {
-    const saved = sessionStorage.getItem(sessionKey)
-    if (saved) setDeliverySession(JSON.parse(saved))
-  } catch {
-    clearDeliverySession()
-  }
+  const saved = readSharedSession()
+  if (saved) setDeliverySession(saved)
 }
 
 async function authenticatedFetch(path: string, init?: RequestInit) {
@@ -147,7 +166,7 @@ export async function signIn(email: string, password: string) {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ email, password }),
   })
-  return parseResponse<DeliverySession>(response)
+  return parseResponse<DeliverySession>(response, loginMessage)
 }
 
 export const deliveriesApi = {

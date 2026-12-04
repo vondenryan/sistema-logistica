@@ -90,9 +90,9 @@ describe('tela de veículos', () => {
     await wrapper.get('.store-form-panel form').trigger('submit')
     await flushPromises()
 
-    expect(wrapper.get('[role="alert"]').text()).toContain('HTTP 409')
+    expect(wrapper.get('[role="alert"]').text()).not.toContain('HTTP')
     expect(wrapper.get('[role="alert"]').text()).toContain(
-      'Já existe um veículo com esse identifier.',
+      'Já existe um veículo com essa identificação.',
     )
   })
 
@@ -110,9 +110,9 @@ describe('tela de veículos', () => {
     await wrapper.get('.store-form-panel form').trigger('submit')
     await flushPromises()
 
-    expect(wrapper.get('[role="alert"]').text()).toContain('HTTP 400')
-    expect(wrapper.get('[role="alert"]').text()).toContain('capacityKg')
-    expect(wrapper.get('[role="alert"]').text()).toContain('decimal(12,3)')
+    expect(wrapper.get('[role="alert"]').text()).toContain('Alguns dados estão inválidos')
+    expect(wrapper.get('[role="alert"]').text()).toContain('Capacidade tem um valor inválido.')
+    expect(wrapper.get('[role="alert"]').text()).not.toContain('capacityKg')
   })
 
   it('navega páginas usando os parâmetros da API', async () => {
