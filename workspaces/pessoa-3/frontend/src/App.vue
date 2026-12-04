@@ -45,43 +45,51 @@ onUnmounted(() => window.removeEventListener('hashchange', syncTab))
 
 <template>
   <div class="app-shell">
-    <header class="app-header">
-      <h1 class="app-title">Logística · Entregas, Rastreamento &amp; Documentos</h1>
-      <nav class="nav-tabs" aria-label="Navegação">
-        <a v-if="integrated" class="tab-btn" href="/">Módulos</a>
+    <header class="top">
+      <div class="brand"><span class="mark" aria-hidden="true">↗</span><div><strong>Fluxo</strong><small>ENTREGAS E RASTREAMENTO</small></div></div>
+      <div class="identity">
+        <a v-if="integrated" class="link" href="/">Módulos</a>
+        <button v-if="deliveryAuthenticated" class="link" type="button" @click="clearDeliverySession">Sair</button>
+      </div>
+    </header>
+
+    <main>
+      <nav class="module-nav" aria-label="Navegação">
         <button
-          :class="['tab-btn', { active: activeTab === 'driver' }]"
+          :class="{ active: activeTab === 'driver' }"
+          :aria-pressed="activeTab === 'driver'"
           @click="selectTab('driver')"
         >
           Painel do Motorista
         </button>
         <button
-          :class="['tab-btn', { active: activeTab === 'tracking' }]"
+          :class="{ active: activeTab === 'tracking' }"
+          :aria-pressed="activeTab === 'tracking'"
           @click="selectTab('tracking')"
         >
           Rastreamento Público
         </button>
         <button
-          :class="['tab-btn', { active: activeTab === 'documents' }]"
+          :class="{ active: activeTab === 'documents' }"
+          :aria-pressed="activeTab === 'documents'"
           @click="selectTab('documents')"
         >
           Documentos Simulados
         </button>
-        <button v-if="deliveryAuthenticated" class="tab-btn" type="button" @click="clearDeliverySession">Sair</button>
       </nav>
-    </header>
 
-    <main>
       <TrackingView v-if="activeTab === 'tracking'" />
-      <form v-else-if="integrated && !deliveryAuthenticated" class="card" @submit.prevent="login">
-        <h2>Entrar</h2>
-        <label for="email">E-mail</label>
-        <input id="email" v-model="email" class="input" type="email" autocomplete="username" required />
-        <label for="password">Senha</label>
-        <input id="password" v-model="password" class="input" type="password" autocomplete="current-password" required />
-        <p v-if="loginError" role="alert">{{ loginError }}</p>
-        <button class="btn btn-primary" type="submit" :disabled="loggingIn">Entrar</button>
-      </form>
+      <section v-else-if="integrated && !deliveryAuthenticated" class="card login">
+        <h1>Entrar</h1>
+        <form @submit.prevent="login">
+          <label for="email">E-mail</label>
+          <input id="email" v-model="email" class="input" type="email" autocomplete="username" required />
+          <label for="password">Senha</label>
+          <input id="password" v-model="password" class="input" type="password" autocomplete="current-password" required />
+          <p v-if="loginError" class="alert error" role="alert">{{ loginError }}</p>
+          <button class="primary full" type="submit" :disabled="loggingIn">Entrar</button>
+        </form>
+      </section>
       <DriverPanelView v-else-if="activeTab === 'driver'" />
       <DocumentsView v-else />
     </main>

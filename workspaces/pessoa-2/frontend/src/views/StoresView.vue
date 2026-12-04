@@ -136,8 +136,8 @@ async function saveStore() {
       await api.patchStore(editingStore.value.id, { name: formName.value })
       statusMessage.value = 'Loja atualizada.'
     } else {
-      await api.createStore(formName.value)
-      statusMessage.value = 'Loja criada.'
+      const created = await api.createStore(formName.value.trim())
+      statusMessage.value = `Loja criada. UUID: ${created.id}`
     }
     closeForm()
     await loadStores()
@@ -282,7 +282,10 @@ async function inactivateStore(store: Store) {
           </thead>
           <tbody>
             <tr v-for="store in stores" :key="store.id">
-              <td>{{ store.name }}</td>
+              <td>
+                <div>{{ store.name }}</div>
+                <small class="record-id">UUID <code>{{ store.id }}</code></small>
+              </td>
               <td>
                 <span :class="['status-badge', store.active ? 'is-active' : 'is-inactive']">
                   {{ store.active ? 'Ativa' : 'Inativa' }}

@@ -252,7 +252,10 @@ async function inactivateDriver(driver: Driver) {
           </thead>
           <tbody>
             <tr v-for="driver in drivers" :key="driver.id">
-              <td>{{ driver.name }}</td>
+              <td>
+                <div>{{ driver.name }}</div>
+                <small class="record-id">UUID <code>{{ driver.id }}</code></small>
+              </td>
               <td>
                 {{ carriers.find((carrier) => carrier.id === driver.carrierId)?.name ?? (driver.carrierId ? 'Transportadora não carregada' : 'Próprio') }}
               </td>

@@ -213,7 +213,10 @@ async function inactivateCarrier(carrier: Carrier) {
           </thead>
           <tbody>
             <tr v-for="carrier in carriers" :key="carrier.id">
-              <td>{{ carrier.name }}</td>
+              <td>
+                <div>{{ carrier.name }}</div>
+                <small class="record-id">UUID <code>{{ carrier.id }}</code></small>
+              </td>
               <td>{{ carrier.active ? 'Ativa' : 'Inativa' }}</td>
               <td>
                 <div class="row-actions">

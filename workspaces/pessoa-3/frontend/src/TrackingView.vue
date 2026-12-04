@@ -69,11 +69,11 @@ async function search() {
       </button>
     </form>
 
-    <div v-if="errorMessage" class="alert-error" role="alert" style="margin-top: 1rem">
+    <div v-if="errorMessage" class="alert-error section-gap" role="alert">
       {{ errorMessage }}
     </div>
 
-    <div v-if="result" style="margin-top: 1.25rem">
+    <div v-if="result" class="section-gap">
       <div>
         <strong>Status atual: </strong>
         <span :class="['status-badge', `status-${result.status}`]">

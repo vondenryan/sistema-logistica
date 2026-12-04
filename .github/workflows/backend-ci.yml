@@ -109,5 +109,6 @@ jobs:
             sudo apt-get update
             sudo apt-get install -y poppler-utils
           fi
+          python -m pip install -r workspaces/pessoa-1/contract-tests/requirements.txt
           bash integration/build.sh
           bash integration/verify.sh

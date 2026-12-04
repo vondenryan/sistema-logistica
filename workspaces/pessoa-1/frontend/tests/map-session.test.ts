@@ -14,19 +14,20 @@ const order = {orderId,storeId,originId,status:'CONFIRMED',destination:{line1:'R
 const quote = {quoteId:'88888888-8888-4888-8888-888888888888',orderId,distanceKm:'12.000',tariffPerKm:'2.50',amount:'30.00',currency:'BRL',calculatedAt:'2026-11-14T12:00:00.000Z',source:'FAKE'}
 function fake(expiresAt='2099-01-01T00:00:00.000Z') {
  const calls: {path:string;body:any}[]=[]
+ let quoted = false
  vi.stubGlobal('fetch', vi.fn(async (url: string, init: RequestInit) => {
   const path=String(url), body=init.body ? JSON.parse(String(init.body)) : undefined; calls.push({path,body})
-  let result: unknown = order
+  let result: unknown = quoted ? {...order, freightAmount: quote.amount} : order
   if(path.endsWith('/auth/login')) result={accessToken:'fixture',tokenType:'Bearer',expiresAt,actor}
   else if(path.includes('/orders?')) result={items:[order],page:0,size:20,totalItems:1}
-  else if(path.endsWith('/freight-quote')) result=quote
+  else if(path.endsWith('/freight-quote')) { if (init.method === 'POST') quoted = true; result=quote }
   return new Response(JSON.stringify(result),{status:200,headers:{'Content-Type':'application/json'}})
  }))
  return calls
 }
 async function login(wrapper: ReturnType<typeof mount>) { await wrapper.get('input[type=email]').setValue('store@example.invalid'); await wrapper.get('input[type=password]').setValue('fixture'); await wrapper.get('form').trigger('submit'); await flushPromises() }
 beforeEach(() => { sessionStorage.clear(); events.click=undefined; events.tileerror=undefined })
-afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals() })
+afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); vi.unstubAllEnvs() })
 describe('mapa e cotação na interface', () => {
  it('aplica clique do mapa e aceita coordenadas manuais quando os blocos falham', async () => {
   const calls=fake(); const w=mount(App); await flushPromises(); await login(w)
@@ -36,27 +37,58 @@ describe('mapa e cotação na interface', () => {
   const lat=w.get('input[inputmode=decimal]'); const lon=w.findAll('input[inputmode=decimal]')[1]
   expect((lat.element as HTMLInputElement).value).toBe('-26.123457'); expect((lon.element as HTMLInputElement).value).toBe('-49.765432')
   events.tileerror!(); await w.vm.$nextTick(); expect(w.text()).toContain('Mapa indisponível')
+  for (const [field, value] of [
+    ['ID da origem', originId], ['Nome', 'Cliente'], ['Endereço', 'Rua A'],
+    ['Cidade', 'Cidade'], ['UF', 'sc'], ['Descrição do item 1', 'Caixa'],
+    ['Peso unitário (kg)', '1.000'],
+  ]) {
+    await w.findAll('label').find(label => label.text() === field)!.get('input').setValue(value)
+  }
   await lat.setValue('-25.5'); await lon.setValue('-48.75'); await w.get('form').trigger('submit'); await flushPromises()
   const create=calls.find(c=>c.path.endsWith('/orders') && c.body)
-  expect(create?.body.destination.latitude).toBe(-25.5); expect(create?.body.destination.longitude).toBe(-48.75)
+  expect(create?.body.destination.state).toBe('SC'); expect(create?.body.destination.latitude).toBe(-25.5); expect(create?.body.destination.longitude).toBe(-48.75)
   w.unmount()
+ })
+ it('reabre um pedido cotado com o mesmo snapshot, sem pedir outro cálculo', async () => {
+  const calls = fake()
+  const w = mount(App)
+  try {
+   await flushPromises(); await login(w)
+   await w.get('tbody button').trigger('click'); await flushPromises()
+   await w.findAll('button').find(button => button.text() === 'Cotar frete')!.trigger('click')
+   await flushPromises()
+   expect(w.text()).toContain(quote.quoteId)
+   await w.findAll('button').find(button => button.text().includes('Voltar aos pedidos'))!.trigger('click')
+   await flushPromises()
+   await w.get('tbody button').trigger('click'); await flushPromises()
+   expect(w.text()).toContain(quote.quoteId)
+   expect(calls.filter(call => call.path.endsWith('/freight-quote')).map(call => call.body)).toEqual([{}, undefined])
+  } finally { w.unmount() }
  })
  it('identifica cotação com distância simulada', async () => {
   fake(); const w=mount(App); await flushPromises(); await login(w); await w.get('tbody button').trigger('click'); await flushPromises()
-  await w.findAll('button').find(b=>b.text()==='Consultar cotação de frete')!.trigger('click'); await flushPromises()
+  await w.findAll('button').find(b=>b.text()==='Cotar frete')!.trigger('click'); await flushPromises()
   expect(w.text()).toContain('Distância simulada para desenvolvimento'); expect(w.text()).not.toContain('FAKE'); expect(w.text()).toContain('30.00'); w.unmount()
  })
 })
 describe('isolamento da cotação por pedido', () => {
  const secondOrderId = '44444444-4444-4444-8444-444444444445'
  const secondQuote = { ...quote, quoteId: '88888888-8888-4888-8888-888888888889', orderId: secondOrderId, amount: '91.23', distanceKm: '36.492' }
- function orderFlow(mismatchedQuote = false) {
+ function orderFlow({ mismatchedQuote = false, routeId = '', osrmFailure = false } = {}) {
   let second = { ...order, orderId: secondOrderId, recipientName: 'Pedido B', status: 'DRAFT' }
   vi.stubGlobal('fetch', vi.fn(async (url: string, init: RequestInit) => {
    const path = String(url), method = init.method || 'GET'
    let result: unknown; let status = 200
-   if (path.endsWith('/auth/login')) result = { accessToken: 'fixture', tokenType: 'Bearer', expiresAt: '2099-01-01T00:00:00.000Z', actor }
+   if (path.endsWith('/auth/login')) {
+    const currentActor = routeId ? { ...actor, role: 'OPERATOR', storeId: null } : actor
+    result = { accessToken: 'fixture', tokenType: 'Bearer', expiresAt: '2099-01-01T00:00:00.000Z', actor: currentActor }
+   }
    else if (path.includes('/orders?')) result = { items: [order], page: 0, size: 20, totalItems: 1 }
+   else if (path.endsWith('/' + orderId + '/route')) result = { routeId }
+   else if (path.endsWith('/freight-quote') && osrmFailure) {
+    status = 422
+    result = { status, detail: 'precondition failed', details: [{ field: 'coordinates', reason: 'OSRM_NO_SEGMENT' }] }
+   }
    else if (path.endsWith('/freight-quote')) result = path.includes(secondOrderId) && !mismatchedQuote ? secondQuote : quote
    else if (path.endsWith('/orders') && method === 'POST') { result = second; status = 201 }
    else if (path.endsWith('/confirm')) { second = { ...second, status: 'CONFIRMED' }; result = second }
@@ -65,34 +97,61 @@ describe('isolamento da cotação por pedido', () => {
    return new Response(JSON.stringify(result), { status, headers: { 'Content-Type': 'application/json' } })
   }))
  }
- async function createAndConfirmSecond(w: ReturnType<typeof mount>) {
+ async function createSecond(w: ReturnType<typeof mount>, asOperator = false) {
   await w.findAll('button').find(b => b.text().includes('Voltar aos pedidos'))!.trigger('click'); await flushPromises()
   await w.findAll('button').find(b => b.text().includes('Novo pedido'))!.trigger('click')
   const fill = async (label: string, value: string) => { await w.findAll('label').find(l => l.text() === label)!.get('input').setValue(value) }
+  if (asOperator) await fill('ID da loja', storeId)
   await fill('ID da origem', originId); await fill('Nome', 'Pedido B'); await fill('Endereço', 'Rua B'); await fill('Cidade', 'Cidade'); await fill('UF', 'SC')
   await fill('Descrição do item 1', 'Caixa B'); await fill('Quantidade', '1'); await fill('Peso unitário (kg)', '2.000')
   await w.get('form').trigger('submit'); await flushPromises()
+ }
+ async function createAndConfirmSecond(w: ReturnType<typeof mount>) {
+  await createSecond(w)
   await w.findAll('button').find(b => b.text() === 'Confirmar pedido')!.trigger('click'); await flushPromises()
  }
+ it('limpa o UUID da rota ao abrir um novo rascunho criado após consultar outro pedido', async () => {
+  vi.stubEnv('MODE', 'integration')
+  const routeId = '33333333-3333-4333-8333-333333333333'
+  orderFlow({ routeId })
+  const w = mount(App)
+  try {
+   await flushPromises(); await login(w); await w.get('tbody button').trigger('click'); await flushPromises()
+   expect(w.text()).toContain(routeId)
+   await createSecond(w, true)
+   expect(w.text()).toContain(secondOrderId)
+   expect(w.text()).toContain('Rascunho')
+   expect(w.text()).not.toContain(routeId)
+  } finally { w.unmount() }
+ })
+ it('mostra a orientação do OSRM no alerta de cotação', async () => {
+  orderFlow({ osrmFailure: true })
+  const w = mount(App)
+  try {
+   await flushPromises(); await login(w); await w.get('tbody button').trigger('click'); await flushPromises()
+   await w.findAll('button').find(b => b.text() === 'Cotar frete')!.trigger('click'); await flushPromises()
+   expect(w.get('[role=alert]').text()).toBe('O serviço de rotas não encontrou uma via para a origem ou o destino. Confira as coordenadas e selecione um ponto próximo a uma rua.')
+  } finally { w.unmount() }
+ })
  it('limpa a cotação de A ao criar e confirmar B e permite consultar a cotação própria de B', async () => {
   orderFlow(); const w = mount(App)
   try {
    await flushPromises(); await login(w); await w.get('tbody button').trigger('click'); await flushPromises()
-   await w.findAll('button').find(b => b.text() === 'Consultar cotação de frete')!.trigger('click'); await flushPromises()
+   await w.findAll('button').find(b => b.text() === 'Cotar frete')!.trigger('click'); await flushPromises()
    expect(w.text()).toContain(quote.quoteId); expect(w.text()).toContain('30.00')
    await createAndConfirmSecond(w)
    expect(w.text()).toContain('Pedido B'); expect(w.text()).toContain('Não cotado')
    expect(w.text()).not.toContain(quote.quoteId); expect(w.text()).not.toContain('Snapshot da cotação'); expect(w.text()).not.toContain('30.00')
-   await w.findAll('button').find(b => b.text() === 'Consultar cotação de frete')!.trigger('click'); await flushPromises()
+   await w.findAll('button').find(b => b.text() === 'Cotar frete')!.trigger('click'); await flushPromises()
    expect(w.text()).toContain(secondQuote.quoteId); expect(w.text()).toContain('91.23'); expect(w.text()).not.toContain(quote.quoteId)
   } finally { w.unmount() }
  })
  it('não exibe nem aplica uma resposta de cotação pertencente a outro pedido', async () => {
-  orderFlow(true); const w = mount(App)
+  orderFlow({ mismatchedQuote: true }); const w = mount(App)
   try {
    await flushPromises(); await login(w); await w.get('tbody button').trigger('click'); await flushPromises()
    await createAndConfirmSecond(w)
-   await w.findAll('button').find(b => b.text() === 'Consultar cotação de frete')!.trigger('click'); await flushPromises()
+   await w.findAll('button').find(b => b.text() === 'Cotar frete')!.trigger('click'); await flushPromises()
    expect(w.text()).toContain('Não cotado'); expect(w.text()).not.toContain(quote.quoteId); expect(w.text()).not.toContain('Snapshot da cotação')
    expect(w.get('[role=alert]').text()).toContain('não corresponde ao pedido selecionado')
   } finally { w.unmount() }

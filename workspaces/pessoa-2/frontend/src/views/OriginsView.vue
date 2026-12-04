@@ -10,6 +10,7 @@ import {
 } from '../partners/partnerPolicy'
 import {
   isOriginType,
+  parseCoordinate,
   validateOrigin,
   type OriginAddressForm,
 } from '../partners/originValidation'
@@ -170,8 +171,8 @@ function originAddressPayload() {
     state: address.state,
     ...(address.postalCode === '' ? {} : { postalCode: address.postalCode }),
     country: address.country,
-    latitude: Number(address.latitude),
-    longitude: Number(address.longitude),
+    latitude: parseCoordinate(address.latitude),
+    longitude: parseCoordinate(address.longitude),
   }
 }
 
@@ -345,7 +346,7 @@ function emptyAddress(): OriginAddressForm {
         <input id="origin-state" v-model="address.state" maxlength="2" required />
 
         <label for="origin-postal-code">CEP</label>
-        <input id="origin-postal-code" v-model="address.postalCode" placeholder="00000-000" />
+        <input id="origin-postal-code" v-model.trim="address.postalCode" placeholder="00000-000" />
         <span class="field-help">Opcional: 8 dígitos, com ou sem hífen.</span>
 
         <label for="origin-country">País</label>
@@ -356,10 +357,9 @@ function emptyAddress(): OriginAddressForm {
         <input
           id="origin-latitude"
           v-model="address.latitude"
-          type="number"
-          min="-90"
-          max="90"
-          step="any"
+          type="text"
+          inputmode="decimal"
+          aria-describedby="origin-coordinate-help"
           required
         />
 
@@ -367,12 +367,12 @@ function emptyAddress(): OriginAddressForm {
         <input
           id="origin-longitude"
           v-model="address.longitude"
-          type="number"
-          min="-180"
-          max="180"
-          step="any"
+          type="text"
+          inputmode="decimal"
+          aria-describedby="origin-coordinate-help"
           required
         />
+        <span id="origin-coordinate-help" class="field-help">Use vírgula ou ponto para separar as casas decimais.</span>
 
         <p v-if="formError" class="notice error" role="alert">{{ formError }}</p>
         <div class="form-actions">
@@ -439,9 +439,15 @@ function emptyAddress(): OriginAddressForm {
           </thead>
           <tbody>
             <tr v-for="origin in origins" :key="origin.id">
-              <td>{{ origin.type === 'STORE' ? 'Loja' : 'Centro de distribuição' }}</td>
+              <td>
+                <div>{{ origin.type === 'STORE' ? 'Loja' : 'Centro de distribuição' }}</div>
+                <small class="record-id">UUID <code>{{ origin.id }}</code></small>
+              </td>
               <td>{{ origin.address.line1 }}, {{ origin.address.city }} - {{ origin.address.state }}</td>
-              <td>{{ stores.find((store) => store.id === origin.storeId)?.name ?? origin.storeId }}</td>
+              <td>
+                {{ stores.find((store) => store.id === origin.storeId)?.name ?? 'Loja vinculada' }}
+                <small class="record-id">UUID da loja <code>{{ origin.storeId }}</code></small>
+              </td>
               <td>{{ origin.active ? 'Ativa' : 'Inativa' }}</td>
               <td v-if="canManage">
                 <div class="row-actions">

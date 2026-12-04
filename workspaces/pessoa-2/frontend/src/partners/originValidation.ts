@@ -47,20 +47,22 @@ export function validateOrigin(
     return 'O país deve ser BR.'
   }
 
-  const latitude = Number(address.latitude)
-  if (address.latitude.trim() === '' || !Number.isFinite(latitude) || latitude < -90 || latitude > 90) {
+  const latitude = parseCoordinate(address.latitude)
+  if (!Number.isFinite(latitude) || latitude < -90 || latitude > 90) {
     return 'A latitude deve estar entre -90 e 90.'
   }
-  const longitude = Number(address.longitude)
-  if (
-    address.longitude.trim() === '' ||
-    !Number.isFinite(longitude) ||
-    longitude < -180 ||
-    longitude > 180
-  ) {
+  const longitude = parseCoordinate(address.longitude)
+  if (!Number.isFinite(longitude) || longitude < -180 || longitude > 180) {
     return 'A longitude deve estar entre -180 e 180.'
   }
   return null
+}
+
+export function parseCoordinate(value: string): number {
+  const decimal = value.trim().replace(',', '.')
+  return /^-?(?:\d+(?:\.\d+)?|\.\d+)(?:e[+-]?\d+)?$/i.test(decimal)
+    ? Number(decimal)
+    : Number.NaN
 }
 
 export function isOriginType(value: string): value is OriginType {

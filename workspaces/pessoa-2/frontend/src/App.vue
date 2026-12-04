@@ -35,10 +35,18 @@ async function signIn() {
 
 <template>
   <div class="app-shell">
-    <header class="site-header">
-      <a v-if="integrated" href="/">Módulos</a>
-      <RouterLink class="brand" to="/stores">Sistema de Logística</RouterLink>
-      <nav v-if="isDevMode || session.actor" aria-label="Navegação principal">
+    <header class="top">
+      <div class="brand"><span class="mark" aria-hidden="true">↗</span><div><strong>Fluxo</strong><small>PARCEIROS E FROTA</small></div></div>
+      <div class="identity">
+        <a v-if="integrated" class="link" href="/">Módulos</a>
+        <template v-if="session.actor">
+          <span>{{ session.actor.role }}</span>
+          <button class="link" type="button" @click="clearSession">Sair</button>
+        </template>
+      </div>
+    </header>
+    <main>
+      <nav v-if="isDevMode || session.actor" class="module-nav" aria-label="Navegação principal">
         <RouterLink to="/stores">Lojas</RouterLink>
         <RouterLink to="/origins">Origens</RouterLink>
         <RouterLink to="/suppliers">Fornecedores</RouterLink>
@@ -49,20 +57,17 @@ async function signIn() {
           <RouterLink to="/fleet/assignments">Atribuição de frota</RouterLink>
         </template>
 
-        <button v-if="session.actor" type="button" @click="clearSession">Sair</button>
       </nav>
-    </header>
-    <main>
       <RouterView v-if="isDevMode || session.actor" />
-      <section v-else class="stores-page">
+      <section v-else class="card login">
         <h1>Entrar</h1>
-        <form class="store-form-panel" @submit.prevent="signIn">
+        <form @submit.prevent="signIn">
           <label for="login-email">E-mail</label>
           <input id="login-email" v-model="email" type="email" autocomplete="username" required />
           <label for="login-password">Senha</label>
           <input id="login-password" v-model="password" type="password" autocomplete="current-password" required />
-          <p v-if="loginError" role="alert">{{ loginError }}</p>
-          <button type="submit" :disabled="signingIn">Entrar</button>
+          <p v-if="loginError" class="alert error" role="alert">{{ loginError }}</p>
+          <button class="primary full" type="submit" :disabled="signingIn">Entrar</button>
         </form>
       </section>
     </main>

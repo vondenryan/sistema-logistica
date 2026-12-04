@@ -311,7 +311,10 @@ async function inactivateVehicle(vehicle: Vehicle) {
           </thead>
           <tbody>
             <tr v-for="vehicle in vehicles" :key="vehicle.id">
-              <td>{{ vehicle.identifier }}</td>
+              <td>
+                <div>{{ vehicle.identifier }}</div>
+                <small class="record-id">UUID <code>{{ vehicle.id }}</code></small>
+              </td>
               <td>{{ vehicle.capacityKg }}</td>
               <td>{{ vehicle.fleetType === 'OWN' ? 'Própria' : 'Terceirizada' }}</td>
               <td>

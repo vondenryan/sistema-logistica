@@ -3,17 +3,22 @@ package logistics.geography.infrastructure;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import contracts.v1.*;
 import java.io.ByteArrayOutputStream;
+import java.io.IOException;
 import java.math.*;
 import java.net.*;
 import java.net.http.*;
 import java.nio.ByteBuffer;
 import java.time.Duration;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.*;
 import java.util.concurrent.Flow;
 import logistics.geography.application.RoutingProvider;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 public class OsrmRoutingProvider implements RoutingProvider {
+  private static final Logger LOG = LoggerFactory.getLogger(OsrmRoutingProvider.class);
   private final String base;
   private final ObjectMapper json;
   private final HttpClient client;
@@ -79,33 +84,66 @@ public class OsrmRoutingProvider implements RoutingProvider {
         pending.cancel(true);
         throw e;
       } catch (ExecutionException e) {
-        if (e.getCause() instanceof TooLarge) throw new ContractException("UPSTREAM_ERROR");
+        if (e.getCause() instanceof TooLarge) {
+          LOG.warn("OSRM response exceeded the size limit");
+          throw providerError("UPSTREAM_ERROR", "OSRM_INVALID_RESPONSE");
+        }
         throw e;
       }
-      byte[] bytes = response.body();
-      if (response.statusCode() >= 500 || response.statusCode() == 429)
-        throw new ContractException("DEPENDENCY_UNAVAILABLE");
-      if (response.statusCode() != 200 || bytes.length > 100000)
-        throw new ContractException("UPSTREAM_ERROR");
-      try {
-        var root = json.readTree(bytes);
-        if (root == null) throw new IllegalArgumentException();
-        var distance = root.path("routes").path(0).path("distance");
-        if (!"Ok".equals(root.path("code").asText())
-            || !distance.isNumber()
-            || distance.decimalValue().signum() < 0) throw new IllegalArgumentException();
-        return distance.decimalValue().divide(new BigDecimal("1000"), 3, RoundingMode.HALF_UP);
-      } catch (Exception e) {
-        throw new ContractException("UPSTREAM_ERROR");
-      }
+      return readDistance(response);
     } catch (ContractException e) {
       throw e;
     } catch (InterruptedException e) {
       Thread.currentThread().interrupt();
-      throw new ContractException("DEPENDENCY_UNAVAILABLE");
+      throw providerError("DEPENDENCY_UNAVAILABLE", "OSRM_UNAVAILABLE");
     } catch (Exception e) {
-      throw new ContractException("DEPENDENCY_UNAVAILABLE");
+      LOG.warn("OSRM request failed ({})", e.getClass().getSimpleName());
+      throw providerError("DEPENDENCY_UNAVAILABLE", "OSRM_UNAVAILABLE");
     }
+  }
+
+  private BigDecimal readDistance(HttpResponse<byte[]> response) {
+    int status = response.statusCode();
+    if (status >= 500 || status == 429) {
+      LOG.warn("OSRM unavailable (HTTP {})", status);
+      throw providerError("DEPENDENCY_UNAVAILABLE", "OSRM_UNAVAILABLE");
+    }
+    if (status == 200 || status == 400) {
+      try {
+        var root = json.readTree(response.body());
+        if (root != null) {
+          String code = root.path("code").asText();
+          if ("NoRoute".equals(code) || "NoSegment".equals(code)) {
+            throw new ContractException(
+                "PRECONDITION_FAILED",
+                List.of(
+                    Map.of(
+                        "field",
+                        "coordinates",
+                        "reason",
+                        "NoRoute".equals(code) ? "OSRM_NO_ROUTE" : "OSRM_NO_SEGMENT")));
+          }
+          var distance = root.path("routes").path(0).path("distance");
+          if (status == 200
+              && "Ok".equals(code)
+              && distance.isNumber()
+              && Double.isFinite(distance.doubleValue())
+              && distance.decimalValue().signum() >= 0) {
+            return distance.decimalValue().divide(new BigDecimal("1000"), 3, RoundingMode.HALF_UP);
+          }
+        }
+      } catch (IOException e) {
+        LOG.warn("OSRM returned invalid JSON (HTTP {})", status);
+        throw providerError("UPSTREAM_ERROR", "OSRM_INVALID_RESPONSE");
+      }
+    }
+    LOG.warn("Unexpected OSRM response (HTTP {})", status);
+    throw providerError("UPSTREAM_ERROR", "OSRM_INVALID_RESPONSE");
+  }
+
+  private static ContractException providerError(String code, String reason) {
+    return new ContractException(
+        code, List.of(Map.of("field", "routingProvider", "reason", reason)));
   }
 
   private static final class TooLarge extends RuntimeException {}

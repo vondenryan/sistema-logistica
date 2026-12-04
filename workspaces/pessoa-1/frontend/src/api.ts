@@ -8,7 +8,29 @@ export interface OrderInput { storeId: string; originId: string; destination: Ad
 export type OrderStatus = 'DRAFT' | 'CONFIRMED' | 'CANCELLED'
 export interface Order extends OrderInput { orderId: string; status: OrderStatus; origin?: Address; trackingCode: string; totalWeightKg: string; freightAmount: string | null; currency: 'BRL'; createdAt: string }
 export interface Page<T> { items: T[]; page: number; size: number; totalItems: number }
-export class ApiError extends Error { constructor(public problem: ProblemDetail) { super(problem.detail || problem.title) } }
+export function requireUuid(value: string, label: string): string {
+  const id = value.trim()
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) {
+    throw new Error(`Informe um UUID válido para ${label}.`)
+  }
+  return id
+}
+const routingErrors: Record<string, string> = {
+  OSRM_NO_ROUTE: 'O serviço de rotas não encontrou um trajeto de carro entre a origem e o destino. Confira as coordenadas dos dois pontos.',
+  OSRM_NO_SEGMENT: 'O serviço de rotas não encontrou uma via para a origem ou o destino. Confira as coordenadas e selecione um ponto próximo a uma rua.',
+  OSRM_INVALID_RESPONSE: 'O serviço de rotas devolveu uma resposta inválida. Confira a URL do OSRM configurada no servidor.',
+  OSRM_UNAVAILABLE: 'O serviço de rotas está indisponível. Tente novamente ou verifique a conexão do servidor com o OSRM.',
+}
+
+export class ApiError extends Error {
+  readonly routingMessage: string | undefined
+
+  constructor(public problem: ProblemDetail) {
+    const routingMessage = problem.details?.map(detail => routingErrors[detail.reason]).find(Boolean)
+    super(routingMessage || problem.detail || problem.title)
+    this.routingMessage = routingMessage
+  }
+}
 export class Api {
   constructor(private token: () => string | null) {}
   private async request<T>(path: string, method = 'GET', body?: unknown): Promise<T> {
@@ -30,10 +52,13 @@ export class Api {
   create(input: OrderInput) { return this.request<Order>('/orders', 'POST', input) }
   update(id: string, input: OrderInput) { return this.request<Order>(`/orders/${encodeURIComponent(id)}`, 'PATCH', input) }
   confirm(id: string) { return this.request<Order>(`/orders/${encodeURIComponent(id)}/confirm`, 'POST', {}) }
+  existingQuote(id: string) { return this.request<FreightQuote>(`/orders/${encodeURIComponent(id)}/freight-quote`) }
+  orderRoute(id: string) { return this.request<{routeId: string | null}>(`/orders/${encodeURIComponent(id)}/route`) }
   quote(id: string) { return this.request<FreightQuote>(`/orders/${encodeURIComponent(id)}/freight-quote`, 'POST', {}) }
   suggest(originId: string, orderIds: string[]) { return this.request<Suggestion>('/routes/suggest', 'POST', { originId, orderIds }) }
   createRoute(originId: string, orderIds: string[]) { return this.request<RouteSnapshot>('/routes', 'POST', { originId, orderIds }) }
-  getRoute(id: string) { return this.request<RouteSnapshot>(`/routes/${encodeURIComponent(id)}`) }
+  listRoutes(page = 0) { return this.request<{ items: RouteSummary[]; hasNext: boolean }>(`/routes?page=${page}`) }
+  getRoute(id: string) { return this.request<RouteSnapshot>(`/routes/${requireUuid(id, 'a rota')}`) }
   assignRoute(id: string) { return this.request<RouteSnapshot>(`/routes/${encodeURIComponent(id)}/assign`, 'POST', {}) }
   completeRoute(id: string) { return this.request<RouteSnapshot>(`/routes/${encodeURIComponent(id)}/complete`, 'POST', {}) }
   startRoute(id: string) { return this.request<RouteSnapshot>(`/routes/${encodeURIComponent(id)}/start`, 'POST', {}) }
@@ -44,4 +69,5 @@ export class Api {
 export interface FreightQuote { quoteId: string; orderId: string; distanceKm: string; tariffPerKm: string; amount: string; currency: 'BRL'; calculatedAt: string; source: string }
 export type RouteStatus = 'PLANNED' | 'ASSIGNED' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED'
 export interface RouteSnapshot { routeId: string; storeId: string; originId: string; status: RouteStatus; orderIds: string[]; driverId: string | null; vehicleId: string | null; startedAt: string | null }
+export type RouteSummary = Pick<RouteSnapshot, 'routeId' | 'status'>
 export interface Suggestion { originId: string; orderedOrderIds: string[]; estimatedDistanceKm: string }

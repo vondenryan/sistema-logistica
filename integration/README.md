@@ -14,7 +14,9 @@ A integração começou em `076a5ae` e incorporou a `develop` de `5db7d4f`, que 
 
 ## Subir
 
-Requisitos: Java 21, Maven 3.9, Node 22, npm e Docker Compose v2. Na raiz, rode:
+Requisitos: JDK 21 com `javac`, Maven 3.9, Node 22, npm e Docker Compose v2. Confira o Java que o Maven usa com `mvn -v`. No WSL, execute o build em um clone dentro da pasta pessoal do Ubuntu e use o Java, Node e npm instalados nessa distribuição.
+
+Na raiz, rode:
 
 ```sh
 bash integration/build.sh
@@ -44,6 +46,12 @@ docker compose exec -T -e P2_SMOKE_PASSWORD postgres psql -U logistics -d logist
 Use `sprint4-operator@example.invalid` para administrar e `sprint4-driver@example.invalid` para o motorista predefinido. Ao iniciar uma rota, o motorista registra a entrada em trânsito no painel. Quando todas as entregas estiverem concluídas, um operador pode concluir a rota pelo painel P1 ou com `POST /api/v1/routes/{id}/complete` e corpo `{}`. O comando verifica as entregas pela porta do P3 e libera motorista e veículo pela porta do P2 na mesma transação. Repetir o comando devolve a rota concluída.
 
 ## Validar
+
+Instale a dependência dos testes de contrato no mesmo ambiente Python que executará o smoke integrado. Ele usa o schema v1 para validar as respostas de erro do gateway.
+
+```sh
+python3 -m pip install -r workspaces/pessoa-1/contract-tests/requirements.txt
+```
 
 Na raiz, após o build, rode `bash integration/verify.sh` com Python 3, OpenSSL, curl e `pdftotext` instalados. O script usa um projeto Compose descartável, portas locais 18000 e 18025 e uma resposta OSRM determinística. Use `TEST_GATEWAY_PORT` e `TEST_MAILPIT_PORT` para trocar essas portas. O smoke cadastra os recursos, testa autorização e rastreamento, confirma a entrega, confere notificações e PDFs e faz duas rotas disputarem o par liberado. Em seguida restaura uma cópia do banco com dados e histórico Flyway e compara os checksums e as reservas após reiniciar. Ele limpa os recursos descartáveis ao terminar.
 

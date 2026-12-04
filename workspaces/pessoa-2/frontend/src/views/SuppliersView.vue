@@ -339,7 +339,10 @@ async function lookupSupplierById() {
           </thead>
           <tbody>
             <tr v-for="supplier in suppliers" :key="supplier.id">
-              <td>{{ supplier.name }}</td>
+              <td>
+                <div>{{ supplier.name }}</div>
+                <small class="record-id">UUID <code>{{ supplier.id }}</code></small>
+              </td>
               <td>{{ supplier.contactEmail ?? 'Não informado' }}</td>
               <td>{{ stores.find((store) => store.id === supplier.storeId)?.name ?? supplier.storeId }}</td>
               <td v-if="canManage">

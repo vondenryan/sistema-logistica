@@ -106,11 +106,34 @@ public class OrderService implements OrderSnapshotPort {
   }
 
   private OriginSnapshot origin(Input in) {
-    OriginSnapshot o = partner.getOrigin(in.originId());
-    StoreSnapshot s = partner.getStore(in.storeId());
-    if (!o.storeId().equals(in.storeId())) throw new ContractException("NOT_FOUND");
-    if (!o.active() || !s.active()) throw new ContractException("PRECONDITION_FAILED");
+    StoreSnapshot s;
+    try {
+      s = partner.getStore(in.storeId());
+    } catch (ContractException e) {
+      if (!"NOT_FOUND".equals(e.code())) throw e;
+      throw invalidReference("storeId", "STORE_NOT_FOUND");
+    }
+
+    OriginSnapshot o;
+    try {
+      o = partner.getOrigin(in.originId());
+    } catch (ContractException e) {
+      if (!"NOT_FOUND".equals(e.code())) throw e;
+      throw invalidReference("originId", "ORIGIN_NOT_FOUND_FOR_STORE");
+    }
+    if (!Objects.equals(o.storeId(), in.storeId()))
+      throw invalidReference("originId", "ORIGIN_NOT_FOUND_FOR_STORE");
+    if (!s.active())
+      throw new ContractException(
+          "PRECONDITION_FAILED", List.of(Map.of("field", "storeId", "reason", "STORE_INACTIVE")));
+    if (!o.active())
+      throw new ContractException(
+          "PRECONDITION_FAILED", List.of(Map.of("field", "originId", "reason", "ORIGIN_INACTIVE")));
     return o;
+  }
+
+  private static ContractException invalidReference(String field, String reason) {
+    return new ContractException("NOT_FOUND", List.of(Map.of("field", field, "reason", reason)));
   }
 
   public View create(Input input) {
