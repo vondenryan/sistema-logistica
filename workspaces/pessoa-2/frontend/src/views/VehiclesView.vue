@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { availabilityLabel } from '../fleet/availability'
 import { computed, onMounted, ref } from 'vue'
 import { api, listAllCarriers, type Carrier, type FleetType, type Vehicle } from '../api'
 import { currentRole } from '../devActor'
@@ -301,11 +302,12 @@ async function inactivateVehicle(vehicle: Vehicle) {
           <caption class="sr-only">Veículos, capacidade, frota e situação</caption>
           <thead>
             <tr>
-              <th scope="col">Identifier</th>
+              <th scope="col">Identificação</th>
               <th scope="col">Capacidade (kg)</th>
               <th scope="col">Tipo de frota</th>
               <th scope="col">Transportadora</th>
               <th scope="col">Situação</th>
+              <th scope="col">Disponibilidade</th>
               <th scope="col">Ações</th>
             </tr>
           </thead>
@@ -321,6 +323,7 @@ async function inactivateVehicle(vehicle: Vehicle) {
                 {{ carriers.find((carrier) => carrier.id === vehicle.carrierId)?.name ?? (vehicle.carrierId ? 'Transportadora não carregada' : '—') }}
               </td>
               <td>{{ vehicle.active ? 'Ativo' : 'Inativo' }}</td>
+              <td>{{ availabilityLabel(vehicle) }}</td>
               <td>
                 <div class="row-actions">
                   <button type="button" class="text-button" @click="openEditForm(vehicle)">

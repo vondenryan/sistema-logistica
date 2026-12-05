@@ -265,6 +265,7 @@ CRUD de atualização/listagem/remoção lógica segue os mesmos DTOs de recurso
 | `POST /api/v1/carriers` | `{name:string,active:boolean}` | `{id:UUID,name:string,active:boolean}` | 201,400,403,409 | ADMIN/OPERATOR |
 | `POST /api/v1/drivers` | `{name:string,carrierId?:UUID,active:boolean}` | `{id:UUID,name:string,carrierId?:UUID,active:boolean}` | 201,400,403,404 | ADMIN/OPERATOR |
 | `POST /api/v1/vehicles` | `{identifier:string,capacityKg:WeightKg,fleetType:FleetType,carrierId?:UUID,active:boolean}` | `{id:UUID,identifier:string,capacityKg:WeightKg,fleetType:FleetType,carrierId?:UUID,active:boolean}` | 201,400,403,404,409 | ADMIN/OPERATOR |
+| `GET /api/v1/drivers`, `GET /api/v1/drivers/{id}`, `GET /api/v1/vehicles`, `GET /api/v1/vehicles/{id}` | `page,size` na listagem | mesmos campos do cadastro acrescidos de `currentRouteId?:UUID`, presente enquanto houver atribuição não liberada (motorista ou veículo em rota) | 200,401,403,404 | ADMIN/OPERATOR |
 | `GET /api/v1/fleet/assignments/{routeId}` | path UUID | `AssignmentSnapshot` | 200,401,403,404 | ADMIN/OPERATOR |
 
 `carrierId` obrigatório para frota terceirizada e omitido para própria. `identifier` é identificação local do veículo (1..40), única. Atribuição de rota é acionada pela API de rotas de P1 via porta interna; **não criar endpoint público paralelo para atribuição**. CRUD adicional segue padrão de partners. Não criar funcionalidades de controle de jornada ou GPS.
@@ -302,6 +303,7 @@ CRUD de atualização/listagem/remoção lógica segue os mesmos DTOs de recurso
 | `POST /api/v1/routes/{routeId}/start` | `{}` | `RouteSnapshot` | 200,403,404,409 | ADMIN/OPERATOR |
 | `GET /api/v1/routes/{routeId}` | UUID | `RouteSnapshot` | 200,401,403,404 | ADMIN/OPERATOR; DRIVER atribuído, somente leitura |
 | `PUT /api/v1/routes/{routeId}/stops` | `{orderedOrderIds:UUID[1..10]}` | `RouteSnapshot` | 200,400,403,404,409 | ADMIN/OPERATOR, somente antes de iniciar |
+| `GET /api/v1/routes/by-orders` | `orderIds=UUID` (1..100, repetível) | `{items:[{orderId:UUID,routeId:UUID}]}` só com os pedidos que já estão em alguma rota | 200,400,401,403 | ADMIN/OPERATOR |
 
 `orderIds` sem duplicidade, todos pedidos confirmados, mesma origem, nenhum em outra rota ativa; ordem de array é ordem de paradas. `suggest` usa vizinho mais próximo e **não persiste**; `routes` persiste ordem recebida. `requiredCapacityKg` = soma `totalWeightKg` de pedidos. Iniciar exige motorista e veículo atribuídos; atualizar estado de entregas via porta. Se `FleetAssignmentPort` retornar erro, rota permanece sem atribuição. Se `DeliveryCommandPort` falhar, registrar reconciliação; não confirmar sucesso completo falsamente.
 

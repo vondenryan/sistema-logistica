@@ -45,6 +45,10 @@ public class RouteService implements RouteSnapshotPort {
 
   public record RoutePage(List<RouteSummary> items, boolean hasNext) {}
 
+  public record RoutedOrder(UUID orderId, UUID routeId) {}
+
+  public record RoutedOrders(List<RoutedOrder> items) {}
+
   private void operator() {
     var r = actors.requireActor().role();
     if (r != Role.ADMIN && r != Role.OPERATOR) throw new ContractException("FORBIDDEN");
@@ -126,6 +130,22 @@ public class RouteService implements RouteSnapshotPort {
     if (page < 0 || size < 1 || size > 100) throw new ContractException("VALIDATION_ERROR");
     var rows = store.list((long) page * size, size + 1);
     return new RoutePage(rows.subList(0, Math.min(size, rows.size())), rows.size() > size);
+  }
+
+  /** Diz quais dos pedidos informados já estão em alguma rota (no máximo 100 por consulta). */
+  public RoutedOrders routedOrders(List<UUID> orderIds) {
+    operator();
+    if (orderIds == null
+        || orderIds.isEmpty()
+        || orderIds.size() > 100
+        || orderIds.stream().anyMatch(Objects::isNull))
+      throw new ContractException("VALIDATION_ERROR");
+    var routes = store.findRouteIdsByOrderIds(new LinkedHashSet<>(orderIds));
+    return new RoutedOrders(
+        new LinkedHashSet<>(orderIds).stream()
+            .filter(routes::containsKey)
+            .map(id -> new RoutedOrder(id, routes.get(id)))
+            .toList());
   }
 
   public RouteSnapshot getById(UUID id) {

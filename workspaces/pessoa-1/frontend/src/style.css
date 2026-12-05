@@ -44,3 +44,12 @@ dd { margin: 0; overflow-wrap: anywhere; }
 .alert.info { background: #edf2ee; color: inherit; }
 .catalog-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; margin-bottom: 18px; }
 .catalog-tools .choice { margin-bottom: 0; }
+.muted { color: var(--muted); font-size: 12px; }
+.lookup { margin-top: 18px; }
+.lookup summary { cursor: pointer; color: var(--accent); font-weight: 700; font-size: 14px; }
+.lookup form { margin-top: 14px; }
+tr.current td { background: var(--accent-soft); }
+.choice.unavailable { color: var(--muted); }
+.badge.PLANNED { background: var(--warning-soft); color: var(--warning); }
+.badge.ASSIGNED, .badge.IN_PROGRESS { background: #e0f0e9; color: #215b49; }
+.badge.COMPLETED { background: var(--accent-soft); color: var(--accent); }

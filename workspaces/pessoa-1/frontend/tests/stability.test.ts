@@ -42,7 +42,7 @@ describe('validação de rotas e erros HTTP', () => {
  })
  it('limpa rota anterior quando a nova consulta falha com 404', async () => {
   vi.stubGlobal('fetch',vi.fn((url:string) => Promise.resolve(String(url).endsWith('/' + existingRouteId) ? json({routeId:existingRouteId,storeId:'store',originId:'origin',status:'PLANNED',orderIds:['one']}) : json({status:404,detail:'Rota não encontrada',title:'Não encontrada',details:[]},404))))
-  const w=mount(RoutesView,{props:{api:new Api(()=>'x'),role:'DRIVER'}}); await w.get('input').setValue(existingRouteId); await w.get('form').trigger('submit'); await flushPromises(); expect(w.text()).toContain('Rota ' + existingRouteId); await w.get('input').setValue(missingRouteId); await w.get('form').trigger('submit'); await flushPromises(); expect(w.get('[role=alert]').text()).toContain('Rota não encontrada'); expect(w.text()).not.toContain('Rota ' + existingRouteId); w.unmount()
+  const w=mount(RoutesView,{props:{api:new Api(()=>'x'),role:'DRIVER'}}); await w.get('input').setValue(existingRouteId); await w.get('form').trigger('submit'); await flushPromises(); expect(w.text()).toContain(existingRouteId); await w.get('input').setValue(missingRouteId); await w.get('form').trigger('submit'); await flushPromises(); expect(w.get('[role=alert]').text()).toContain('Rota não encontrada'); expect(w.text()).not.toContain('Rota ' + existingRouteId); w.unmount()
  })
  it.each([403,409,422,503])('apresenta detalhe do erro %i', async status => {
   vi.stubGlobal('fetch',vi.fn(() => Promise.resolve(json({status,detail:`Falha ${status}`,title:'Erro',details:[]},status))))

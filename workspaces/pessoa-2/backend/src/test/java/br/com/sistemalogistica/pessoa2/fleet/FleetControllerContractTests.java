@@ -50,10 +50,10 @@ class FleetControllerContractTests {
 		when(carrierService.create(any(CarrierCreateRequest.class)))
 				.thenReturn(new CarrierResponse(carrierId, "Parceira", true));
 		when(driverService.create(any(DriverCreateRequest.class)))
-				.thenReturn(new DriverResponse(driverId, "Motorista", null, true));
+				.thenReturn(new DriverResponse(driverId, "Motorista", null, true, null));
 		when(vehicleService.create(any(VehicleCreateRequest.class)))
 				.thenReturn(new VehicleResponse(
-						vehicleId, "VEI-1", new BigDecimal("1000.000"), FleetType.OWN, null, true));
+						vehicleId, "VEI-1", new BigDecimal("1000.000"), FleetType.OWN, null, true, null));
 
 		mockMvc.perform(post("/api/v1/carriers")
 						.contentType(MediaType.APPLICATION_JSON)

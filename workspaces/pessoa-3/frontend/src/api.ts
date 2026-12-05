@@ -69,6 +69,13 @@ export interface PublicTrackingView {
 
 export type DocumentType = 'NFE_SIMULATED' | 'CTE_SIMULATED'
 
+export interface OrderOption {
+  orderId: string
+  recipientName: string
+  status: string
+  freightAmount: string | null
+}
+
 export interface DocumentReceipt {
   documentId: string
   orderId: string
@@ -121,6 +128,7 @@ const integratedSession = import.meta.env.MODE === 'integration'
 let expiryTimer: ReturnType<typeof setTimeout> | undefined
 
 export const deliveryAuthenticated = computed(() => session.value !== null)
+export const deliveryRole = computed(() => session.value?.actor?.role ?? null)
 
 export function clearDeliverySession() {
   clearTimeout(expiryTimer)
@@ -209,6 +217,12 @@ export const deliveriesApi = {
   async trackByCode(code: string): Promise<PublicTrackingView> {
     const res = await fetch(`/api/v1/tracking/${encodeURIComponent(code.trim())}`)
     return parseResponse<PublicTrackingView>(res)
+  },
+
+  /** Pedidos recentes do módulo de pedidos (só existe com o gateway), para escolher sem digitar o código. */
+  async listRecentOrders(size = 100): Promise<OrderOption[]> {
+    const res = await authenticatedFetch(`/api/v1/orders?page=0&size=${size}`)
+    return (await parseResponse<{ items: OrderOption[] }>(res)).items
   },
 
   async generateDocument(

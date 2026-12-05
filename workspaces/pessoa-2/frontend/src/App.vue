@@ -3,6 +3,7 @@ import { computed, ref } from 'vue'
 import { currentRole, isDevMode, session, clearSession, saveSession } from './devActor'
 import { useRoute, useRouter } from 'vue-router'
 import { api } from './api'
+import { roleLabel } from '../../../ui/roles'
 import { canManagePartners } from './partners/partnerPolicy'
 
 const canManageFleet = computed(() =>
@@ -36,11 +37,11 @@ async function signIn() {
 <template>
   <div class="app-shell">
     <header class="top">
-      <div class="brand"><span class="mark" aria-hidden="true">↗</span><div><strong>Fluxo</strong><small>PARCEIROS E FROTA</small></div></div>
+      <div class="brand"><span class="mark" aria-hidden="true"></span><div><strong>HexLog</strong><small>PARCEIROS E FROTA</small></div></div>
       <div class="identity">
         <a v-if="integrated" class="link" href="/">Módulos</a>
         <template v-if="session.actor">
-          <span>{{ session.actor.role }}</span>
+          <span>{{ roleLabel(session.actor.role) }}</span>
           <button class="link" type="button" @click="clearSession">Sair</button>
         </template>
       </div>
@@ -60,6 +61,7 @@ async function signIn() {
       </nav>
       <RouterView v-if="isDevMode || session.actor" />
       <section v-else class="card login">
+        <div class="eyebrow">BEM-VINDO AO HEXLOG</div>
         <h1>Entrar</h1>
         <form @submit.prevent="signIn">
           <label for="login-email">E-mail</label>

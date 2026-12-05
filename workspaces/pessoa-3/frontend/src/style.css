@@ -15,3 +15,7 @@
 .stop-label { margin: 0 0 4px; font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
 .recipient { margin: 0 0 6px; font-size: 18px; }
 .destination { font-style: normal; line-height: 1.45; margin-bottom: 6px; }
+.staff-link { margin-top: 18px; font-size: 14px; color: var(--muted); }
+.field-help { margin-top: 12px; font-size: 13px; color: var(--muted); }
+.field-help .choice { display: inline-flex; gap: 8px; align-items: center; }
+.field-help .choice input { width: auto; }
