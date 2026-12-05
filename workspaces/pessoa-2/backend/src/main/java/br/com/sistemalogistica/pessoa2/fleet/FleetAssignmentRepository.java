@@ -1,5 +1,6 @@
 package br.com.sistemalogistica.pessoa2.fleet;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -27,6 +28,10 @@ public interface FleetAssignmentRepository extends JpaRepository<FleetAssignment
 	List<FleetAssignment> findAllByReleasedAtIsNull();
 
 	long countByDriverIdAndReleasedAtIsNull(UUID driverId);
+
+	List<FleetAssignment> findAllByDriverIdInAndReleasedAtIsNull(Collection<UUID> driverIds);
+
+	List<FleetAssignment> findAllByVehicleIdInAndReleasedAtIsNull(Collection<UUID> vehicleIds);
 
 	@Transactional
 	void deleteAllByRouteIdIn(Iterable<UUID> routeIds);

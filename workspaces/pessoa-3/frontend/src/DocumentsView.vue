@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import {
   ApiError,
   deliveriesApi,
   type DocumentReceipt,
-  type DocumentType
+  type DocumentType,
+  type OrderOption
 } from './api'
 
 const orderId = ref('')
@@ -12,13 +13,32 @@ const documentType = ref<DocumentType>('CTE_SIMULATED')
 const loading = ref(false)
 const errorMessage = ref<string | null>(null)
 const receipt = ref<DocumentReceipt | null>(null)
+const integrated = import.meta.env.MODE === 'integration'
+// Pedidos confirmados para escolher na lista; sem a lista (falha ou modo isolado), o código é digitado.
+const orders = ref<OrderOption[] | null>(null)
+const manualId = ref(!integrated)
+const confirmed = computed(() => (orders.value ?? []).filter(order => order.status === 'CONFIRMED'))
+const shortId = (id: string) => `#${id.slice(0, 8)}`
+const typeLabels: Record<DocumentType, string> = { CTE_SIMULATED: 'CT-e simulado', NFE_SIMULATED: 'NF-e simulada' }
+const orderLabel = (id: string) => {
+  const order = orders.value?.find(item => item.orderId === id)
+  return order ? `${order.recipientName} · ${shortId(id)}` : id
+}
+onMounted(async () => {
+  if (!integrated) return
+  try {
+    orders.value = await deliveriesApi.listRecentOrders()
+  } catch {
+    manualId.value = true
+  }
+})
 
 async function generate() {
   errorMessage.value = null
   receipt.value = null
 
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(orderId.value.trim())) {
-    errorMessage.value = 'Informe um ID de pedido válido (UUID).'
+    errorMessage.value = manualId.value ? 'Informe um código de pedido válido (UUID).' : 'Escolha um pedido.'
     return
   }
 
@@ -68,12 +88,24 @@ async function download() {
     <p>Emissão fictícia para demonstração acadêmica. Sem transmissão à SEFAZ.</p>
 
     <form class="actions-row" @submit.prevent="generate">
+      <select v-if="!manualId" v-model="orderId" class="input" aria-label="Pedido">
+        <option value="" disabled>{{ orders === null ? 'Carregando pedidos…' : 'Escolha um pedido confirmado' }}</option>
+        <option
+          v-for="order in confirmed"
+          :key="order.orderId"
+          :value="order.orderId"
+          :disabled="order.freightAmount === null"
+        >
+          {{ order.recipientName }} · {{ shortId(order.orderId) }}{{ order.freightAmount === null ? ' (frete não cotado)' : '' }}
+        </option>
+      </select>
       <input
+        v-else
         v-model="orderId"
         type="text"
         class="input"
-        placeholder="UUID do Pedido (ex: 44444444-4444-4444-8444-444444444444)"
-        aria-label="ID do Pedido"
+        placeholder="Código do pedido (ex: 44444444-4444-4444-8444-444444444444)"
+        aria-label="Código do pedido"
       />
       <select v-model="documentType" class="input" aria-label="Tipo de Documento">
         <option value="CTE_SIMULATED">CT-e Simulado</option>
@@ -84,15 +116,20 @@ async function download() {
       </button>
     </form>
 
+    <p v-if="integrated && orders !== null" class="field-help">
+      <label class="choice"><input v-model="manualId" type="checkbox" /> Informar o código do pedido</label>
+      <span v-if="!manualId && orders.length >= 100"> Mostrando os 100 pedidos mais recentes.</span>
+    </p>
+
     <div v-if="errorMessage" class="alert-error section-gap" role="alert">
       {{ errorMessage }}
     </div>
 
     <div v-if="receipt" class="card receipt">
-      <div><strong>Documento ID:</strong> {{ receipt.documentId }}</div>
-      <div><strong>Pedido:</strong> {{ receipt.orderId }}</div>
-      <div><strong>Tipo:</strong> {{ receipt.documentType }}</div>
-      <div><strong>Status:</strong> {{ receipt.status }}</div>
+      <div><strong>Documento:</strong> <span class="mono">{{ receipt.documentId }}</span></div>
+      <div><strong>Pedido:</strong> {{ orderLabel(receipt.orderId) }}</div>
+      <div><strong>Tipo:</strong> {{ typeLabels[receipt.documentType] ?? receipt.documentType }}</div>
+      <div><strong>Situação:</strong> {{ receipt.status === 'GENERATED' ? 'Gerado' : receipt.status }}</div>
       <div class="actions-row">
         <button type="button" class="btn btn-success" @click="download">
           Baixar PDF

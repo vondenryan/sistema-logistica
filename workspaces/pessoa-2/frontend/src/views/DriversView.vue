@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { availabilityLabel } from '../fleet/availability'
 import { computed, onMounted, ref } from 'vue'
 import { api, listAllCarriers, type Carrier, type Driver } from '../api'
 import { currentRole } from '../devActor'
@@ -247,6 +248,7 @@ async function inactivateDriver(driver: Driver) {
               <th scope="col">Nome</th>
               <th scope="col">Transportadora</th>
               <th scope="col">Situação</th>
+              <th scope="col">Disponibilidade</th>
               <th scope="col">Ações</th>
             </tr>
           </thead>
@@ -260,6 +262,7 @@ async function inactivateDriver(driver: Driver) {
                 {{ carriers.find((carrier) => carrier.id === driver.carrierId)?.name ?? (driver.carrierId ? 'Transportadora não carregada' : 'Próprio') }}
               </td>
               <td>{{ driver.active ? 'Ativo' : 'Inativo' }}</td>
+              <td>{{ availabilityLabel(driver) }}</td>
               <td>
                 <div class="row-actions">
                   <button type="button" class="text-button" @click="openEditForm(driver)">

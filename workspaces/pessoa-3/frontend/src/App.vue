@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import { onMounted, onUnmounted, ref } from 'vue'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import DriverPanelView from './DriverPanelView.vue'
 import TrackingView from './TrackingView.vue'
 import DocumentsView from './DocumentsView.vue'
-import { clearDeliverySession, deliveryAuthenticated, setDeliverySession, signIn } from './api'
+import { clearDeliverySession, deliveryAuthenticated, deliveryRole, setDeliverySession, signIn } from './api'
+import { roleLabel } from '../../../ui/roles'
 
 const integrated = import.meta.env.MODE === 'integration'
 const email = ref('')
@@ -38,6 +39,18 @@ function selectTab(tab: Tab) {
   activeTab.value = tab
   if (integrated) window.location.hash = hashes[tab]
 }
+// Abas internas conforme o perfil: o painel é só do motorista; documentos, de quem
+// administra pedidos (o motorista não tem acesso). Sem perfil conhecido, mostra as duas.
+const tabs = computed<Tab[]>(() => {
+  const role = deliveryRole.value
+  if (role === 'DRIVER') return ['driver', 'tracking']
+  if (role === 'ADMIN' || role === 'OPERATOR' || role === 'STORE') return ['documents', 'tracking']
+  return ['driver', 'documents', 'tracking']
+})
+const tabLabels: Record<Tab, string> = { driver: 'Painel do Motorista', documents: 'Documentos', tracking: 'Rastreamento' }
+watch([tabs, deliveryAuthenticated], () => {
+  if (deliveryAuthenticated.value && !tabs.value.includes(activeTab.value)) selectTab(tabs.value[0])
+}, { immediate: true })
 function syncTab() { activeTab.value = tabFromLocation() }
 onMounted(() => { if (integrated) window.addEventListener('hashchange', syncTab) })
 onUnmounted(() => window.removeEventListener('hashchange', syncTab))
@@ -49,37 +62,34 @@ onUnmounted(() => window.removeEventListener('hashchange', syncTab))
       <div class="brand"><span class="mark" aria-hidden="true"></span><div><strong>HexLog</strong><small>ENTREGAS E RASTREAMENTO</small></div></div>
       <div class="identity">
         <a v-if="integrated" class="link" href="/">Módulos</a>
-        <button v-if="deliveryAuthenticated" class="link" type="button" @click="clearDeliverySession">Sair</button>
+        <template v-if="deliveryAuthenticated">
+          <span v-if="deliveryRole">{{ roleLabel(deliveryRole) }}</span>
+          <button class="link" type="button" @click="clearDeliverySession">Sair</button>
+        </template>
       </div>
     </header>
 
     <main>
-      <nav class="module-nav" aria-label="Navegação">
+      <nav v-if="!integrated || deliveryAuthenticated" class="module-nav" aria-label="Navegação">
         <button
-          :class="{ active: activeTab === 'driver' }"
-          :aria-pressed="activeTab === 'driver'"
-          @click="selectTab('driver')"
+          v-for="tab in tabs"
+          :key="tab"
+          :class="{ active: activeTab === tab }"
+          :aria-pressed="activeTab === tab"
+          @click="selectTab(tab)"
         >
-          Painel do Motorista
-        </button>
-        <button
-          :class="{ active: activeTab === 'tracking' }"
-          :aria-pressed="activeTab === 'tracking'"
-          @click="selectTab('tracking')"
-        >
-          Rastreamento Público
-        </button>
-        <button
-          :class="{ active: activeTab === 'documents' }"
-          :aria-pressed="activeTab === 'documents'"
-          @click="selectTab('documents')"
-        >
-          Documentos Simulados
+          {{ tabLabels[tab] }}
         </button>
       </nav>
 
-      <TrackingView v-if="activeTab === 'tracking'" />
+      <template v-if="activeTab === 'tracking'">
+        <TrackingView />
+        <p v-if="integrated && !deliveryAuthenticated" class="staff-link">
+          Faz parte da equipe? <button class="link" type="button" @click="selectTab('driver')">Entrar</button>
+        </p>
+      </template>
       <section v-else-if="integrated && !deliveryAuthenticated" class="card login">
+        <div class="eyebrow">BEM-VINDO AO HEXLOG</div>
         <h1>Entrar</h1>
         <form @submit.prevent="login">
           <label for="email">E-mail</label>
@@ -89,6 +99,7 @@ onUnmounted(() => window.removeEventListener('hashchange', syncTab))
           <p v-if="loginError" class="alert error" role="alert">{{ loginError }}</p>
           <button class="primary full" type="submit" :disabled="loggingIn">Entrar</button>
         </form>
+        <p class="staff-link">Quer acompanhar uma entrega? <button class="link" type="button" @click="selectTab('tracking')">Rastrear pedido</button></p>
       </section>
       <DriverPanelView v-else-if="activeTab === 'driver'" />
       <DocumentsView v-else />

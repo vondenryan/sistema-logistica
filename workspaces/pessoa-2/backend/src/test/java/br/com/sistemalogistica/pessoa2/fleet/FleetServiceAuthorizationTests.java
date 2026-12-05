@@ -23,14 +23,15 @@ class FleetServiceAuthorizationTests {
 		CarrierRepository carriers = mock(CarrierRepository.class);
 		DriverRepository drivers = mock(DriverRepository.class);
 		VehicleRepository vehicles = mock(VehicleRepository.class);
+		FleetAssignmentRepository assignments = mock(FleetAssignmentRepository.class);
 		CurrentActorPort storeActor = actor(Role.STORE);
 
 		assertForbidden(() -> new CarrierService(carriers, storeActor).list(0, 20));
-		assertForbidden(() -> new DriverService(drivers, carriers, storeActor).list(0, 20));
-		assertForbidden(() -> new VehicleService(vehicles, carriers, storeActor).list(0, 20));
-		assertForbidden(() -> new VehicleService(vehicles, carriers, actor(Role.DRIVER)).get(UUID.randomUUID()));
+		assertForbidden(() -> new DriverService(drivers, carriers, assignments, storeActor).list(0, 20));
+		assertForbidden(() -> new VehicleService(vehicles, carriers, assignments, storeActor).list(0, 20));
+		assertForbidden(() -> new VehicleService(vehicles, carriers, assignments, actor(Role.DRIVER)).get(UUID.randomUUID()));
 
-		verifyNoInteractions(carriers, drivers, vehicles);
+		verifyNoInteractions(carriers, drivers, vehicles, assignments);
 	}
 
 	@Test
@@ -50,13 +51,14 @@ class FleetServiceAuthorizationTests {
 		CarrierRepository carriers = mock(CarrierRepository.class);
 		DriverRepository drivers = mock(DriverRepository.class);
 		VehicleRepository vehicles = mock(VehicleRepository.class);
+		FleetAssignmentRepository assignments = mock(FleetAssignmentRepository.class);
 		when(carriers.findAllByOrderByCreatedAtAscIdAsc(org.mockito.ArgumentMatchers.any())).thenReturn(Page.empty());
 		when(drivers.findAllByOrderByCreatedAtAscIdAsc(org.mockito.ArgumentMatchers.any())).thenReturn(Page.empty());
 		when(vehicles.findAllByOrderByCreatedAtAscIdAsc(org.mockito.ArgumentMatchers.any())).thenReturn(Page.empty());
 
 		new CarrierService(carriers, actor(Role.ADMIN)).list(0, 20);
-		new DriverService(drivers, carriers, actor(Role.OPERATOR)).list(0, 20);
-		new VehicleService(vehicles, carriers, actor(Role.ADMIN)).list(0, 20);
+		new DriverService(drivers, carriers, assignments, actor(Role.OPERATOR)).list(0, 20);
+		new VehicleService(vehicles, carriers, assignments, actor(Role.ADMIN)).list(0, 20);
 	}
 
 	private CurrentActorPort actor(Role role) {

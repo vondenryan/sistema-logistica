@@ -45,3 +45,6 @@ input[aria-invalid='true'] { border-color: var(--danger); }
   .profile-form .field-help, .profile-form button { grid-column: auto; grid-row: auto; }
   .page-heading, .list-heading { align-items: flex-start; flex-direction: column; }
 }
+.list-panel details summary { cursor: pointer; }
+.list-panel details summary h2 { display: inline; font-size: 1.05rem; }
+.availability-summary { font-weight: 700; }

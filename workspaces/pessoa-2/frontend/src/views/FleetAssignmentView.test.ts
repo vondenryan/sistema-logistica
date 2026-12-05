@@ -10,6 +10,8 @@ const apiMocks = vi.hoisted(() => ({
   getVehicle: vi.fn(),
   getCarrier: vi.fn(),
   createFleetAssignment: vi.fn(),
+  listDrivers: vi.fn(),
+  listVehicles: vi.fn(),
 }))
 
 vi.mock('../api', async (importOriginal) => {
@@ -47,6 +49,8 @@ describe('tela de atribuição de frota', () => {
       carrierId,
       active: true,
     })
+    apiMocks.listDrivers.mockResolvedValue({ items: [], page: 0, size: 100, totalItems: 0 })
+    apiMocks.listVehicles.mockResolvedValue({ items: [], page: 0, size: 100, totalItems: 0 })
     apiMocks.getCarrier.mockResolvedValue({
       id: carrierId,
       name: 'Transportadora Parceira Alfa',
@@ -64,7 +68,31 @@ describe('tela de atribuição de frota', () => {
     expect(wrapper.text()).toContain('Motorista Terceirizado 1')
     expect(wrapper.text()).toContain('TER-001')
     expect(wrapper.text()).toContain('Transportadora Parceira Alfa')
-    expect(wrapper.text()).toContain('Terceirizada (THIRD_PARTY)')
+    expect(wrapper.text()).toContain('Tipo de frota: Terceirizada')
+  })
+
+  it('lista a frota em rota e abre os detalhes sem digitar o código', async () => {
+    apiMocks.listDrivers.mockResolvedValue({ items: [
+      { id: snapshot.driverId, name: 'Motorista Terceirizado 1', active: true, currentRouteId: routeId },
+      { id: 'd2', name: 'Livre', active: true },
+      { id: 'd3', name: 'Inativo', active: false },
+    ], page: 0, size: 100, totalItems: 3 })
+    apiMocks.listVehicles.mockResolvedValue({ items: [
+      { id: snapshot.vehicleId, identifier: 'TER-001', capacityKg: '1', fleetType: 'THIRD_PARTY', active: true, currentRouteId: routeId },
+    ], page: 0, size: 100, totalItems: 1 })
+    const wrapper = mount(FleetAssignmentView)
+    await flushPromises()
+
+    expect(wrapper.text()).toContain('1 motorista(s) e 0 veículo(s) disponíveis')
+    const row = wrapper.get('tbody tr')
+    expect(row.text()).toContain('#aaaaaaaa')
+    expect(row.text()).toContain('Motorista Terceirizado 1')
+    expect(row.text()).toContain('TER-001')
+    await row.get('button').trigger('click')
+    await flushPromises()
+    expect(apiMocks.getFleetAssignment).toHaveBeenCalledWith(routeId)
+    expect(wrapper.text()).toContain('Transportadora Parceira Alfa')
+    expect(wrapper.findAll('button').filter(b => b.text() === 'Atribuir rota' && !b.element.closest('.store-form-panel'))).toHaveLength(0)
   })
 
   it('envia valores editáveis ao POST de demonstração e exibe o resultado', async () => {
@@ -120,5 +148,6 @@ describe('tela de atribuição de frota', () => {
     expect(wrapper.find('#lookup-title').exists()).toBe(false)
     expect(apiMocks.getFleetAssignment).not.toHaveBeenCalled()
     expect(apiMocks.createFleetAssignment).not.toHaveBeenCalled()
+    expect(apiMocks.listDrivers).not.toHaveBeenCalled()
   })
 })

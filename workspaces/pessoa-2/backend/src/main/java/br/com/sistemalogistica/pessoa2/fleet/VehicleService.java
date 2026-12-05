@@ -1,6 +1,8 @@
 package br.com.sistemalogistica.pessoa2.fleet;
 
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 import org.springframework.dao.DataIntegrityViolationException;
@@ -19,14 +21,17 @@ public class VehicleService {
 
 	private final VehicleRepository repository;
 	private final CarrierRepository carrierRepository;
+	private final FleetAssignmentRepository assignments;
 	private final CurrentActorPort currentActorPort;
 
 	public VehicleService(
 			VehicleRepository repository,
 			CarrierRepository carrierRepository,
+			FleetAssignmentRepository assignments,
 			CurrentActorPort currentActorPort) {
 		this.repository = repository;
 		this.carrierRepository = carrierRepository;
+		this.assignments = assignments;
 		this.currentActorPort = currentActorPort;
 	}
 
@@ -35,13 +40,14 @@ public class VehicleService {
 		FleetSupport.requireAdministrativeActor(currentActorPort);
 		Page<Vehicle> vehicles =
 				repository.findAllByOrderByCreatedAtAscIdAsc(FleetSupport.pageRequest(page, size));
-		return FleetSupport.page(vehicles.map(VehicleResponse::from), page, size);
+		Map<UUID, UUID> activeRoutes = activeRoutes(vehicles.map(Vehicle::getId).getContent());
+		return FleetSupport.page(vehicles.map(item -> VehicleResponse.from(item, activeRoutes.get(item.getId()))), page, size);
 	}
 
 	@Transactional(readOnly = true)
 	public VehicleResponse get(UUID vehicleId) {
 		FleetSupport.requireAdministrativeActor(currentActorPort);
-		return VehicleResponse.from(repository.findById(vehicleId).orElseThrow(VehicleService::notFound));
+		return withRoute(repository.findById(vehicleId).orElseThrow(VehicleService::notFound));
 	}
 
 	@Transactional
@@ -58,7 +64,7 @@ public class VehicleService {
 				request.fleetType(),
 				carrierId,
 				request.active());
-		return VehicleResponse.from(save(vehicle));
+		return withRoute(save(vehicle));
 	}
 
 	@Transactional
@@ -84,7 +90,7 @@ public class VehicleService {
 		}
 
 		vehicle.update(identifier, capacityKg, fleetType, carrierId, active);
-		return VehicleResponse.from(save(vehicle));
+		return withRoute(save(vehicle));
 	}
 
 	private UUID resolveCarrier(VehiclePatchRequest request, Vehicle vehicle, FleetType fleetType) {
@@ -134,5 +140,20 @@ public class VehicleService {
 
 	private static ContractException notFound() {
 		return new ContractException("NOT_FOUND", "Vehicle was not found.");
+	}
+
+	private VehicleResponse withRoute(Vehicle vehicle) {
+		return VehicleResponse.from(vehicle, activeRoutes(List.of(vehicle.getId())).get(vehicle.getId()));
+	}
+
+	private Map<UUID, UUID> activeRoutes(List<UUID> ids) {
+		Map<UUID, UUID> routes = new HashMap<>();
+		if (ids.isEmpty()) {
+			return routes;
+		}
+		for (FleetAssignment assignment : assignments.findAllByVehicleIdInAndReleasedAtIsNull(ids)) {
+			routes.put(assignment.getVehicleId(), assignment.getRouteId());
+		}
+		return routes;
 	}
 }

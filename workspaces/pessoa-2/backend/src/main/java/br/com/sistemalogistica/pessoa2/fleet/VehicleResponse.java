@@ -15,14 +15,17 @@ public record VehicleResponse(
 		@JsonSerialize(using = ToStringSerializer.class) BigDecimal capacityKg,
 		FleetType fleetType,
 		@JsonInclude(JsonInclude.Include.NON_NULL) UUID carrierId,
-		boolean active) {
-	static VehicleResponse from(Vehicle vehicle) {
+		boolean active,
+		// Rota da atribuição ainda não liberada; ausente quando o veículo está livre.
+		@JsonInclude(JsonInclude.Include.NON_NULL) UUID currentRouteId) {
+	static VehicleResponse from(Vehicle vehicle, UUID currentRouteId) {
 		return new VehicleResponse(
 				vehicle.getId(),
 				vehicle.getIdentifier(),
 				vehicle.getCapacityKg(),
 				vehicle.getFleetType(),
 				vehicle.getCarrierId(),
-				vehicle.isActive());
+				vehicle.isActive(),
+				currentRouteId);
 	}
 }

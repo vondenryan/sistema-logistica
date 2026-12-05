@@ -69,6 +69,8 @@ export interface Driver {
   name: string
   carrierId?: string
   active: boolean
+  /** Rota em que o motorista está agora; ausente quando livre. */
+  currentRouteId?: string
 }
 
 export interface Vehicle {
@@ -78,6 +80,8 @@ export interface Vehicle {
   fleetType: FleetType
   carrierId?: string
   active: boolean
+  /** Rota em que o veículo está agora; ausente quando livre. */
+  currentRouteId?: string
 }
 
 export interface FleetPage<T> {
@@ -187,13 +191,6 @@ export const api = {
       '/api/v1/auth/login',
       { method: 'POST', body: JSON.stringify({ email, password }) },
     )
-  },
-
-  async assignRoute(routeId: string): Promise<void> {
-    await request(`/api/v1/routes/${encodeURIComponent(routeId)}/assign`, {
-      method: 'POST',
-      body: '{}',
-    })
   },
 
   listStores(page: number, size: number): Promise<StorePage> {

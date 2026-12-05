@@ -57,9 +57,27 @@ it('requires login for protected tabs and keeps public tracking available in int
   const view = mount(App)
   expect(view.find('#email').exists()).toBe(true)
   expect(fetch).not.toHaveBeenCalled()
-  const tracking = view.findAll('nav button').find(button => button.text() === 'Rastreamento Público')
-  await tracking?.trigger('click')
+  // Sem login, não há abas internas: só o acesso ao rastreamento público.
+  expect(view.find('nav').exists()).toBe(false)
+  await view.findAll('button').find(button => button.text() === 'Rastrear pedido')!.trigger('click')
   expect(view.find('#email').exists()).toBe(false)
+  expect(view.find('nav').exists()).toBe(false)
   expect(view.get('main').text()).toContain('Rastreamento')
+  expect(view.get('main').text()).toContain('Faz parte da equipe?')
+  view.unmount()
+})
+
+it.each([
+  ['DRIVER', 'Motorista', ['Painel do Motorista', 'Rastreamento']],
+  ['OPERATOR', 'Operador', ['Documentos', 'Rastreamento']],
+  ['STORE', 'Loja', ['Documentos', 'Rastreamento']],
+])('mostra só as abas do perfil %s', async (role, label, tabs) => {
+  vi.stubEnv('MODE', 'integration')
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('{"items":[],"page":0,"size":20,"totalItems":0}')))
+  setDeliverySession({ accessToken: 't', expiresAt: new Date(Date.now() + 60_000).toISOString(), actor: { role } })
+  const view = mount(App)
+  await flushPromises()
+  expect(view.findAll('nav button').map(button => button.text())).toEqual(tabs)
+  expect(view.get('header').text()).toContain(label)
   view.unmount()
 })

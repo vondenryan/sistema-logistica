@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { ApiError, api, type Carrier, type Driver, type FleetAssignment, type Vehicle } from '../api'
 import { currentRole, isDevMode } from '../devActor'
 import { canManagePartners } from '../partners/partnerPolicy'
@@ -40,7 +40,7 @@ async function lookupAssignment() {
   }
   if (!isValidAssignmentRouteId(lookupRouteId.value)) {
     assignment.value = null
-    lookupError.value = 'Informe um UUID válido para consultar a atribuição.'
+    lookupError.value = 'Informe um código de rota válido (UUID).'
     return
   }
 
@@ -59,24 +59,46 @@ async function lookupAssignment() {
   }
 }
 
-async function assignRealRoute() {
-  if (!canManage.value || !isValidAssignmentRouteId(lookupRouteId.value)) {
-    lookupError.value = 'Informe um UUID válido para atribuir a rota.'
-    return
-  }
-  saving.value = true
-  lookupError.value = ''
-  statusMessage.value = ''
-  assignment.value = null
+interface ActiveRoute {
+  routeId: string
+  driver?: Driver
+  vehicle?: Vehicle
+}
+
+const integrated = import.meta.env.MODE === 'integration'
+const fleet = ref<{ drivers: Driver[]; vehicles: Vehicle[]; complete: boolean } | null>(null)
+const fleetError = ref('')
+// Rotas com motorista ou veículo ainda reservados, montadas a partir dos cadastros.
+const activeRoutes = computed<ActiveRoute[]>(() => {
+  const routes = new Map<string, ActiveRoute>()
+  const entry = (routeId: string) => routes.get(routeId) ?? routes.set(routeId, { routeId }).get(routeId)!
+  for (const driver of fleet.value?.drivers ?? []) if (driver.currentRouteId) entry(driver.currentRouteId).driver = driver
+  for (const vehicle of fleet.value?.vehicles ?? []) if (vehicle.currentRouteId) entry(vehicle.currentRouteId).vehicle = vehicle
+  return [...routes.values()]
+})
+const freeDrivers = computed(() => fleet.value?.drivers.filter(item => item.active && !item.currentRouteId).length ?? 0)
+const freeVehicles = computed(() => fleet.value?.vehicles.filter(item => item.active && !item.currentRouteId).length ?? 0)
+const shortId = (id: string) => `#${id.slice(0, 8)}`
+
+async function loadFleet() {
+  if (!canManage.value) return
+  fleetError.value = ''
   try {
-    await api.assignRoute(lookupRouteId.value.trim())
-    await lookupAssignment()
-    if (assignment.value) statusMessage.value = 'Atribuição confirmada.'
+    const [drivers, vehicles] = await Promise.all([api.listDrivers(0, 100), api.listVehicles(0, 100)])
+    fleet.value = {
+      drivers: drivers.items,
+      vehicles: vehicles.items,
+      complete: drivers.items.length >= drivers.totalItems && vehicles.items.length >= vehicles.totalItems,
+    }
   } catch (error) {
-    lookupError.value = formatAssignmentError(error)
-  } finally {
-    saving.value = false
+    fleetError.value = formatFleetError(error)
   }
+}
+onMounted(loadFleet)
+
+async function openAssignment(routeId: string) {
+  lookupRouteId.value = routeId
+  await lookupAssignment()
 }
 
 async function createDemoAssignment() {
@@ -167,28 +189,63 @@ function formatAssignmentError(error: unknown): string {
       </p>
       <p v-if="lookupError" class="notice error" role="alert">{{ lookupError }}</p>
 
-      <section class="list-panel" aria-labelledby="lookup-title">
-        <h2 id="lookup-title">Consultar atribuição por routeId</h2>
-        <p class="field-help">Informe o código da rota (UUID). Rotas ainda sem motorista e veículo não têm atribuição.</p>
-        <form class="lookup-form" @submit.prevent="lookupAssignment">
-          <label for="assignment-route-id">UUID da rota</label>
-          <input
-            id="assignment-route-id"
-            v-model="lookupRouteId"
-            type="text"
-            autocomplete="off"
-            required
-            :aria-invalid="lookupError ? 'true' : 'false'"
-          />
-          <button type="submit" class="secondary-button" :disabled="lookupLoading || saving">
-            {{ lookupLoading ? 'Consultando…' : 'Consultar' }}
-          </button>
-        </form>
+      <section class="list-panel" aria-labelledby="active-title">
+        <h2 id="active-title">Frota em rota agora</h2>
+        <p class="field-help">
+          A atribuição de motorista e veículo é feita ao abrir a rota em
+          <a v-if="integrated" href="/pedidos/">Pedidos → Rotas</a><template v-else>Pedidos → Rotas</template>.
+          Aqui você acompanha quem está em rota e quem está disponível.
+        </p>
+        <p v-if="fleetError" class="notice error" role="alert">{{ fleetError }}</p>
+        <template v-else-if="fleet">
+          <p class="availability-summary">
+            {{ freeDrivers }} motorista(s) e {{ freeVehicles }} veículo(s) disponíveis
+            <template v-if="!fleet.complete"> (considerando os 100 primeiros cadastros)</template>
+          </p>
+          <p v-if="!activeRoutes.length">Nenhuma rota com frota atribuída no momento.</p>
+          <div v-else class="table-wrap">
+            <table>
+              <thead>
+                <tr><th scope="col">Rota</th><th scope="col">Motorista</th><th scope="col">Veículo</th><th scope="col">Ações</th></tr>
+              </thead>
+              <tbody>
+                <tr v-for="item in activeRoutes" :key="item.routeId">
+                  <td class="mono" :title="item.routeId">{{ shortId(item.routeId) }}</td>
+                  <td>{{ item.driver?.name ?? '—' }}</td>
+                  <td>{{ item.vehicle?.identifier ?? '—' }}</td>
+                  <td>
+                    <button type="button" class="secondary-button" :disabled="lookupLoading" @click="openAssignment(item.routeId)">
+                      Ver detalhes<span class="sr-only"> da rota {{ shortId(item.routeId) }}</span>
+                    </button>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </template>
+        <p v-else role="status">Carregando frota…</p>
       </section>
 
-      <button v-if="!isDevMode" type="button" :disabled="saving || lookupLoading" @click="assignRealRoute">
-        Atribuir rota
-      </button>
+      <section class="list-panel" aria-labelledby="lookup-title">
+        <details>
+          <summary><h2 id="lookup-title">Consultar pelo código da rota</h2></summary>
+          <p class="field-help">Rotas ainda sem motorista e veículo não têm atribuição.</p>
+          <form class="lookup-form" @submit.prevent="lookupAssignment">
+            <label for="assignment-route-id">Código da rota</label>
+            <input
+              id="assignment-route-id"
+              v-model="lookupRouteId"
+              type="text"
+              autocomplete="off"
+              required
+              :aria-invalid="lookupError ? 'true' : 'false'"
+            />
+            <button type="submit" class="secondary-button" :disabled="lookupLoading || saving">
+              {{ lookupLoading ? 'Consultando…' : 'Consultar' }}
+            </button>
+          </form>
+        </details>
+      </section>
 
       <section v-if="isDevMode" class="store-form-panel" aria-labelledby="demo-assignment-title">
         <h2 id="demo-assignment-title">Demonstração de atribuição (dev)</h2>
@@ -227,14 +284,14 @@ function formatAssignmentError(error: unknown): string {
 
       <article v-if="assignment" class="lookup-result" aria-labelledby="assignment-result-title">
         <h2 id="assignment-result-title">Detalhes da atribuição</h2>
-        <p>Rota: {{ assignment.snapshot.routeId }}</p>
+        <p>Rota: <span class="mono" :title="assignment.snapshot.routeId">{{ shortId(assignment.snapshot.routeId) }}</span></p>
         <p>Motorista: {{ assignment.driver?.name ?? assignment.snapshot.driverId }}</p>
         <p>Veículo: {{ assignment.vehicle?.identifier ?? assignment.snapshot.vehicleId }}</p>
         <p>
           Transportadora:
-          {{ assignment.carrier?.name ?? (assignment.snapshot.carrierId ? assignment.snapshot.carrierId : 'Não aplicável (frota própria)') }}
+          {{ assignment.carrier?.name ?? (assignment.snapshot.carrierId ? shortId(assignment.snapshot.carrierId) : 'Não aplicável (frota própria)') }}
         </p>
-        <p>Tipo de frota: {{ assignment.snapshot.fleetType === 'OWN' ? 'Própria (OWN)' : 'Terceirizada (THIRD_PARTY)' }}</p>
+        <p>Tipo de frota: {{ assignment.snapshot.fleetType === 'OWN' ? 'Própria' : 'Terceirizada' }}</p>
       </article>
     </template>
     <p v-else class="notice error" role="alert">

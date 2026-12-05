@@ -91,9 +91,11 @@ with sync_playwright() as playwright:
     check_theme(page)
     page.reload()
     expect(page.get_by_label("Código de rastreamento")).to_be_visible()
-    page.get_by_role("button", name="Painel do Motorista").click()
-    # Ainda conectado como loja (sessão compartilhada): sai para entrar como motorista.
+    # Ainda conectado como loja (sessão compartilhada): só vê as abas do seu perfil.
+    expect(page.get_by_role("button", name="Documentos", exact=True)).to_be_visible()
+    expect(page.get_by_role("button", name="Painel do Motorista")).to_have_count(0)
     page.get_by_role("button", name="Sair", exact=True).click()
+    page.get_by_role("button", name="Entrar", exact=True).click()
     login(page, "journey-driver")
     expect(page.get_by_role("heading", name="Minhas Entregas", exact=False)).to_be_visible()
     page.reload()

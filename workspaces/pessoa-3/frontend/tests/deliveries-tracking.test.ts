@@ -283,7 +283,7 @@ describe('DocumentsView', () => {
     const wrapper = mount(DocumentsView)
     expect(wrapper.text()).toContain('SIMULAÇÃO ACADÊMICA — SEM VALIDADE FISCAL')
 
-    await wrapper.find('input[aria-label="ID do Pedido"]').setValue(orderId)
+    await wrapper.find('input[aria-label="Código do pedido"]').setValue(orderId)
     await wrapper.find('form').trigger('submit')
     await flushPromises()
 
@@ -313,7 +313,7 @@ describe('DocumentsView', () => {
 
     const wrapper = mount(DocumentsView)
     await wrapper
-      .find('input[aria-label="ID do Pedido"]')
+      .find('input[aria-label="Código do pedido"]')
       .setValue('44444444-4444-4444-8444-444444444444')
     await wrapper.find('form').trigger('submit')
     await flushPromises()

@@ -117,11 +117,11 @@ describe('isolamento da cotação por pedido', () => {
   const w = mount(App)
   try {
    await flushPromises(); await login(w); await w.get('tbody button').trigger('click'); await flushPromises()
-   expect(w.text()).toContain(routeId)
+   expect(w.text()).toContain('#33333333')
    await createSecond(w, true)
    expect(w.text()).toContain(secondOrderId)
    expect(w.text()).toContain('Rascunho')
-   expect(w.text()).not.toContain(routeId)
+   expect(w.text()).not.toContain('#33333333')
   } finally { w.unmount() }
  })
  it('mostra a orientação do OSRM no alerta de cotação', async () => {

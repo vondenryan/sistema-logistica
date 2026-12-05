@@ -256,6 +256,19 @@ class BackendIntegrationTest {
                     .getContentAsString())
             .get("routeId")
             .asText();
+    mvc.perform(
+            get("/api/v1/routes/by-orders")
+                .param("orderIds", order, "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa")
+                .header("Authorization", "Bearer " + admin))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.items.length()").value(1))
+        .andExpect(jsonPath("$.items[0].orderId").value(order))
+        .andExpect(jsonPath("$.items[0].routeId").value(route));
+    mvc.perform(
+            get("/api/v1/routes/by-orders")
+                .param("orderIds", order)
+                .header("Authorization", "Bearer " + store))
+        .andExpect(status().isForbidden());
     mvc.perform(get("/api/v1/routes/" + route).header("Authorization", "Bearer " + driver))
         .andExpect(status().isNotFound());
     mvc.perform(
