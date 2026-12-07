@@ -303,7 +303,7 @@ CRUD de atualização/listagem/remoção lógica segue os mesmos DTOs de recurso
 | `POST /api/v1/routes/{routeId}/start` | `{}` | `RouteSnapshot` | 200,403,404,409 | ADMIN/OPERATOR |
 | `GET /api/v1/routes/{routeId}` | UUID | `RouteSnapshot` | 200,401,403,404 | ADMIN/OPERATOR; DRIVER atribuído, somente leitura |
 | `PUT /api/v1/routes/{routeId}/stops` | `{orderedOrderIds:UUID[1..10]}` | `RouteSnapshot` | 200,400,403,404,409 | ADMIN/OPERATOR, somente antes de iniciar |
-| `GET /api/v1/routes/by-orders` | `orderIds=UUID` (1..100, repetível) | `{items:[{orderId:UUID,routeId:UUID}]}` só com os pedidos que já estão em alguma rota | 200,400,401,403 | ADMIN/OPERATOR |
+| `GET /api/v1/routes/by-orders` | `orderIds=UUID` (1..100, repetível) | `{items:[{orderId:UUID,routeId:UUID}]}` só com os pedidos que já estão em alguma rota, de qualquer status (`route_stops` tem `UNIQUE(order_id)`: um pedido pertence a uma única rota e não pode ser replanejado). Parâmetro ausente, UUID fora do formato canônico ou mais de 100 códigos → `VALIDATION_ERROR` | 200,400,401,403 | ADMIN/OPERATOR |
 
 `orderIds` sem duplicidade, todos pedidos confirmados, mesma origem, nenhum em outra rota ativa; ordem de array é ordem de paradas. `suggest` usa vizinho mais próximo e **não persiste**; `routes` persiste ordem recebida. `requiredCapacityKg` = soma `totalWeightKg` de pedidos. Iniciar exige motorista e veículo atribuídos; atualizar estado de entregas via porta. Se `FleetAssignmentPort` retornar erro, rota permanece sem atribuição. Se `DeliveryCommandPort` falhar, registrar reconciliação; não confirmar sucesso completo falsamente.
 

@@ -45,6 +45,10 @@ public class RouteService implements RouteSnapshotPort {
 
   public record RoutePage(List<RouteSummary> items, boolean hasNext) {}
 
+  private static final java.util.regex.Pattern CANONICAL_UUID =
+      java.util.regex.Pattern.compile(
+          "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$");
+
   public record RoutedOrder(UUID orderId, UUID routeId) {}
 
   public record RoutedOrders(List<RoutedOrder> items) {}
@@ -132,14 +136,22 @@ public class RouteService implements RouteSnapshotPort {
     return new RoutePage(rows.subList(0, Math.min(size, rows.size())), rows.size() > size);
   }
 
-  /** Diz quais dos pedidos informados já estão em alguma rota (no máximo 100 por consulta). */
-  public RoutedOrders routedOrders(List<UUID> orderIds) {
+  /**
+   * Diz quais dos pedidos informados já estão em alguma rota (no máximo 100 por consulta). Os
+   * códigos chegam como texto para que ausência ou UUID inválido virem VALIDATION_ERROR do
+   * contrato, e não o erro padrão do Spring.
+   */
+  public RoutedOrders routedOrders(List<String> rawOrderIds) {
     operator();
-    if (orderIds == null
-        || orderIds.isEmpty()
-        || orderIds.size() > 100
-        || orderIds.stream().anyMatch(Objects::isNull))
+    if (rawOrderIds == null || rawOrderIds.isEmpty() || rawOrderIds.size() > 100)
       throw new ContractException("VALIDATION_ERROR");
+    List<UUID> orderIds = new ArrayList<>(rawOrderIds.size());
+    for (String raw : rawOrderIds) {
+      // UUID.fromString aceita formas abreviadas como "1-1-1-1-1"; exige o formato canônico.
+      if (raw == null || !CANONICAL_UUID.matcher(raw.trim()).matches())
+        throw new ContractException("VALIDATION_ERROR");
+      orderIds.add(UUID.fromString(raw.trim()));
+    }
     var routes = store.findRouteIdsByOrderIds(new LinkedHashSet<>(orderIds));
     return new RoutedOrders(
         new LinkedHashSet<>(orderIds).stream()

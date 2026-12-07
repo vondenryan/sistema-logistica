@@ -239,7 +239,8 @@ class RouteController {
   }
 
   @GetMapping("/by-orders")
-  RouteService.RoutedOrders routedOrders(@RequestParam List<UUID> orderIds) {
+  RouteService.RoutedOrders routedOrders(
+      @RequestParam(name = "orderIds", required = false) List<String> orderIds) {
     return service.routedOrders(orderIds);
   }
 
