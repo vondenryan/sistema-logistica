@@ -89,6 +89,12 @@ export class Api {
     const [stores, origins] = await Promise.all([all<StoreOption>('/stores'), all<OriginOption>('/origins')])
     return { stores: stores.items, origins: origins.items, complete: stores.complete && origins.complete }
   }
+  routedOrders(orderIds: string[]) { return this.request<{ items: { orderId: string; routeId: string }[] }>(`/routes/by-orders?${orderIds.map(id => `orderIds=${encodeURIComponent(id)}`).join('&')}`) }
+  // Cadastros do módulo de parceiros e frota, usados para mostrar nomes no lugar dos códigos.
+  store(id: string) { return this.request<StoreOption>(`/stores/${encodeURIComponent(id)}`) }
+  origin(id: string) { return this.request<OriginOption>(`/origins/${encodeURIComponent(id)}`) }
+  driver(id: string) { return this.request<{ id: string; name: string }>(`/drivers/${encodeURIComponent(id)}`) }
+  vehicle(id: string) { return this.request<{ id: string; identifier: string }>(`/vehicles/${encodeURIComponent(id)}`) }
   cancel(id: string, reason: string) { return this.request<Order>(`/orders/${encodeURIComponent(id)}/cancel`, 'POST', { reason }) }
 }
 
@@ -104,4 +110,12 @@ export interface OriginOption { id: string; type: 'STORE' | 'DISTRIBUTION_CENTER
 export function originLabel(origin: OriginOption): string {
   const kind = origin.type === 'DISTRIBUTION_CENTER' ? 'Centro de distribuição' : 'Loja'
   return `${kind} · ${origin.address.line1}, ${origin.address.city}/${origin.address.state}`
+}
+
+export const shortId = (id: string | null | undefined) => `#${(id ?? "").slice(0, 8)}`
+export const routeStatusLabels: Record<RouteStatus, string> = { PLANNED: 'Planejada', ASSIGNED: 'Atribuída', IN_PROGRESS: 'Em andamento', COMPLETED: 'Concluída', CANCELLED: 'Cancelada' }
+export function formatDateTime(value: string | null | undefined): string {
+  if (!value) return ''
+  const date = new Date(value)
+  return Number.isNaN(date.getTime()) ? value : date.toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })
 }

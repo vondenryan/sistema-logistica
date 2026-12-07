@@ -15,8 +15,8 @@ def login(page, account):
 
 def check_theme(page):
     brand = page.locator(".top .brand")
-    expect(brand).to_contain_text("Fluxo")
-    assert brand.locator(".mark").evaluate("(mark) => getComputedStyle(mark).backgroundColor") == "rgb(23, 107, 80)"
+    expect(brand).to_contain_text("HexLog")
+    assert "svg" in brand.locator(".mark").evaluate("(mark) => getComputedStyle(mark).backgroundImage")
     assert page.locator("html").evaluate("(root) => getComputedStyle(root).backgroundColor") == "rgb(244, 247, 244)"
 
 
@@ -91,9 +91,11 @@ with sync_playwright() as playwright:
     check_theme(page)
     page.reload()
     expect(page.get_by_label("Código de rastreamento")).to_be_visible()
-    page.get_by_role("button", name="Painel do Motorista").click()
-    # Ainda conectado como loja (sessão compartilhada): sai para entrar como motorista.
+    # Ainda conectado como loja (sessão compartilhada): só vê as abas do seu perfil.
+    expect(page.get_by_role("button", name="Documentos", exact=True)).to_be_visible()
+    expect(page.get_by_role("button", name="Painel do Motorista")).to_have_count(0)
     page.get_by_role("button", name="Sair", exact=True).click()
+    page.get_by_role("button", name="Entrar", exact=True).click()
     login(page, "journey-driver")
     expect(page.get_by_role("heading", name="Minhas Entregas", exact=False)).to_be_visible()
     page.reload()

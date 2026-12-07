@@ -15,7 +15,8 @@ function fake() {
   const path = String(url), method = init.method || 'GET', body = init.body ? JSON.parse(String(init.body)) : undefined
   calls.push({path, method, body})
   let data: unknown = route, status = 200
-  if (path.includes('/orders?')) data = {items:[order], page:0, size:20, totalItems:1}
+  if (path.includes('/routes/by-orders')) data = { items: routeExists ? [{ orderId, routeId }] : [] }
+  else if (path.includes('/orders?')) data = {items:[order], page:0, size:20, totalItems:1}
   else if (path.includes('/routes?page=')) data = { items: routeExists ? [{routeId, status:'PLANNED'}] : [], hasNext: false }
   else if (path.endsWith('/freight-quote')) data = quote
   else if (path.endsWith('/suggest')) {data = problem; status = 503}
@@ -62,22 +63,26 @@ describe('Sprint 2 HTTP v1', () => {
 
   const reopened = mount(RoutesView, { props: { api, role: 'OPERATOR' } })
   await flushPromises()
+  const box = reopened.get('input[type=checkbox]')
+  expect((box.element as HTMLInputElement).disabled).toBe(true)
+  expect(reopened.text()).toContain('já está na rota #33333333')
   const row = reopened.get('tbody tr')
-  expect(row.text()).toContain(routeId)
+  expect(row.text()).toContain('#33333333')
   expect(row.text()).toContain('Planejada')
   await row.get('button').trigger('click')
   await flushPromises()
-  expect(reopened.text()).toContain('Rota ' + routeId)
+  expect(reopened.text()).toContain('Rota #33333333')
+  expect(reopened.text()).toContain(routeId)
   expect(calls.at(-1)?.path).toBe('/api/v1/routes/' + routeId)
   reopened.unmount()
  })
  it('atribui e inicia rota e bloqueia edição após o início', async () => {
   const calls=fake(); const w=mount(RoutesView,{props:{api:new Api(()=>'x'),role:'OPERATOR'}}); await flushPromises()
   await w.get('input[type=checkbox]').setValue(true); await w.findAll('button').find(b=>b.text()==='Criar rota')!.trigger('click'); await flushPromises()
-  expect(w.text()).toContain('Status: PLANNED'); await w.findAll('button').find(b=>b.text()==='Atribuir motorista e veículo')!.trigger('click'); await flushPromises()
-  expect(w.text()).toContain('Status: ASSIGNED'); expect(w.text()).toContain('Motorista: driver'); expect(w.text()).toContain('Veículo: vehicle')
+  expect(w.get('.route-card .badge').text()).toBe('Planejada'); await w.findAll('button').find(b=>b.text()==='Atribuir motorista e veículo')!.trigger('click'); await flushPromises()
+  expect(w.get('.route-card .badge').text()).toBe('Atribuída'); expect(w.text()).not.toContain('Não atribuído')
   await w.findAll('button').find(b=>b.text()==='Iniciar rota')!.trigger('click'); await flushPromises()
-  expect(w.text()).toContain('Status: IN_PROGRESS'); expect(w.text()).not.toContain('Salvar ordem'); expect(w.text()).not.toContain('Iniciar rota')
+  expect(w.get('.route-card .badge').text()).toBe('Em andamento'); expect(w.text()).not.toContain('Salvar ordem'); expect(w.text()).not.toContain('Iniciar rota')
   expect(calls.filter(c=>c.method==='POST').slice(-2).map(c=>[c.path,c.body])).toEqual([[`/api/v1/routes/${routeId}/assign`,{}],[`/api/v1/routes/${routeId}/start`,{}]])
  })
  it('motorista consulta somente por ID sem listar pedidos nem mostrar comandos', async () => { const calls=fake(); const w=mount(RoutesView,{props:{api:new Api(()=>'x'),role:'DRIVER'}}); await w.get('input').setValue(routeId); await w.get('form').trigger('submit'); await flushPromises(); expect(calls.map(c=>c.path)).toEqual([`/api/v1/routes/${routeId}`]); expect(w.text()).not.toContain('Criar rota'); expect(w.text()).not.toContain('Salvar ordem') })

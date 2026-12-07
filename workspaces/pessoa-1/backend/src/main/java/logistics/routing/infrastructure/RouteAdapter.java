@@ -148,6 +148,21 @@ class RouteAdapter implements RouteStore, DriverRouteLookupPort {
             id));
   }
 
+  public Map<UUID, UUID> findRouteIdsByOrderIds(Collection<UUID> orderIds) {
+    var result = new HashMap<UUID, UUID>();
+    if (orderIds.isEmpty()) return result;
+    db.query(
+        "SELECT order_id, route_id FROM routing.route_stops WHERE order_id IN ("
+            + String.join(",", Collections.nCopies(orderIds.size(), "?"))
+            + ")",
+        (org.springframework.jdbc.core.RowCallbackHandler)
+            row ->
+                result.put(
+                    row.getObject("order_id", UUID.class), row.getObject("route_id", UUID.class)),
+        orderIds.toArray());
+    return result;
+  }
+
   public boolean hasActiveOrder(UUID id) {
     return Boolean.TRUE.equals(
         db.queryForObject(
@@ -221,6 +236,12 @@ class RouteController {
   RouteService.RoutePage list(
       @RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "20") int size) {
     return service.list(page, size);
+  }
+
+  @GetMapping("/by-orders")
+  RouteService.RoutedOrders routedOrders(
+      @RequestParam(name = "orderIds", required = false) List<String> orderIds) {
+    return service.routedOrders(orderIds);
   }
 
   @PostMapping("/{id}/assign")

@@ -12,6 +12,9 @@ public interface RouteStore {
 
   Optional<UUID> findRouteIdByOrderId(UUID orderId);
 
+  /** Para cada pedido que já está em uma rota, devolve o id dessa rota. */
+  Map<UUID, UUID> findRouteIdsByOrderIds(Collection<UUID> orderIds);
+
   void reorder(UUID id, List<UUID> ids);
 
   void assign(UUID id, AssignmentSnapshot assignment);

@@ -256,6 +256,33 @@ class BackendIntegrationTest {
                     .getContentAsString())
             .get("routeId")
             .asText();
+    mvc.perform(
+            get("/api/v1/routes/by-orders")
+                .param("orderIds", order, "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa")
+                .header("Authorization", "Bearer " + admin))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.items.length()").value(1))
+        .andExpect(jsonPath("$.items[0].orderId").value(order))
+        .andExpect(jsonPath("$.items[0].routeId").value(route));
+    mvc.perform(
+            get("/api/v1/routes/by-orders")
+                .param("orderIds", order)
+                .header("Authorization", "Bearer " + store))
+        .andExpect(status().isForbidden());
+    for (String[] invalid :
+        new String[][] {{}, {"not-a-uuid"}, {"1-1-1-1-1"}, {order, ""}}) {
+      var lookup = get("/api/v1/routes/by-orders").header("Authorization", "Bearer " + admin);
+      if (invalid.length > 0) lookup.param("orderIds", invalid);
+      mvc.perform(lookup)
+          .andExpect(status().isBadRequest())
+          .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"));
+    }
+    mvc.perform(
+            get("/api/v1/routes/by-orders")
+                .param("orderIds", java.util.Collections.nCopies(101, order).toArray(String[]::new))
+                .header("Authorization", "Bearer " + admin))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"));
     mvc.perform(get("/api/v1/routes/" + route).header("Authorization", "Bearer " + driver))
         .andExpect(status().isNotFound());
     mvc.perform(

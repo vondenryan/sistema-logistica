@@ -45,14 +45,11 @@ a { color: var(--accent); }
 .brand strong { display: block; font: 800 22px Manrope, system-ui, sans-serif; letter-spacing: -1px; }
 .brand small { display: block; font-size: 10px; letter-spacing: 1.2px; color: var(--muted); }
 .mark {
-  display: grid;
-  place-items: center;
-  width: 39px;
-  height: 39px;
-  background: var(--accent);
-  border-radius: 12px;
-  color: white;
-  font-size: 25px;
+  display: block;
+  flex: none;
+  width: 35px;
+  height: 40px;
+  background: url('./hexlog-logo.svg') center / contain no-repeat;
 }
 .identity { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; font-size: 13px; color: var(--muted); }
 main { width: 100%; max-width: 1200px; margin: auto; padding: 48px 24px; }

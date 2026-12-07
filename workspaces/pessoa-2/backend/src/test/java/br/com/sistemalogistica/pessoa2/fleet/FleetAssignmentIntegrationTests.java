@@ -123,6 +123,36 @@ class FleetAssignmentIntegrationTests {
 	}
 
 	@Test
+	void driverAndVehicleShowTheirCurrentRouteUntilReleased() throws Exception {
+		UUID routeId = FakeRouteSnapshotAdapter.ROUTE_4_ID;
+		mockMvc.perform(get("/api/v1/drivers/{id}", OWN_DRIVER_ID))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.currentRouteId").doesNotExist());
+
+		assignmentService.assign(request(routeId, "400.000"));
+
+		mockMvc.perform(get("/api/v1/drivers/{id}", OWN_DRIVER_ID))
+				.andExpect(jsonPath("$.currentRouteId").value(routeId.toString()));
+		mockMvc.perform(get("/api/v1/vehicles/{id}", OWN_VEHICLE_ID))
+				.andExpect(jsonPath("$.currentRouteId").value(routeId.toString()));
+		mockMvc.perform(get("/api/v1/drivers").param("size", "100"))
+				.andExpect(jsonPath("$.items[?(@.id == '" + OWN_DRIVER_ID + "')].currentRouteId")
+						.value(hasItem(routeId.toString())))
+				.andExpect(jsonPath("$.items[?(@.id == '" + THIRD_PARTY_DRIVER_ID + "')].currentRouteId")
+						.isEmpty());
+		mockMvc.perform(get("/api/v1/vehicles").param("size", "100"))
+				.andExpect(jsonPath("$.items[?(@.id == '" + OWN_VEHICLE_ID + "')].currentRouteId")
+						.value(hasItem(routeId.toString())));
+
+		FleetAssignment active = assignmentRepository.findByRouteId(routeId).orElseThrow();
+		active.release(Instant.now());
+		assignmentRepository.saveAndFlush(active);
+
+		mockMvc.perform(get("/api/v1/drivers/{id}", OWN_DRIVER_ID))
+				.andExpect(jsonPath("$.currentRouteId").doesNotExist());
+	}
+
+	@Test
 	void fallsBackToMatchingThirdPartyCarrierWhenOwnCapacityIsInsufficient() {
 		AssignmentSnapshot result = assignmentService.assign(request(FakeRouteSnapshotAdapter.ROUTE_4_ID, "1500.000"));
 
