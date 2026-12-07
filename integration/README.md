@@ -66,7 +66,7 @@ docker compose exec -T backend sh -c '
 '
 ```
 
-Uma resposta funcional contém `"code":"Ok"` e a distância da rota. Se aparecer `Location` com um redirecionamento, confirme com o responsável pelo serviço a URL base final antes de configurar `OSRM_BASE_URL`. Preserve credenciais ao compartilhar a saída. O teste automatizado abaixo usa um OSRM simulado.
+Uma resposta funcional contém `"code":"Ok"` e a distância da rota. Se o exemplo funcionar, repita a consulta localmente com as coordenadas do pedido afetado na ordem `longitude,latitude;longitude,latitude`. Se o log indicar redirecionamento ou a resposta tiver o cabeçalho `Location`, confirme com o responsável pelo serviço a URL base final antes de configurar `OSRM_BASE_URL`. Ao compartilhar a saída, remova credenciais e coordenadas de clientes. O teste automatizado abaixo usa um OSRM simulado.
 
 ## Validar
 
