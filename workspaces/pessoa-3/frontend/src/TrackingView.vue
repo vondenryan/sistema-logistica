@@ -29,6 +29,10 @@ async function search() {
     errorMessage.value = 'Informe o código de rastreamento.'
     return
   }
+  if (!/^[A-Za-z0-9_-]{1,64}$/.test(code)) {
+    errorMessage.value = 'Código de rastreamento inválido. Confira o código recebido.'
+    return
+  }
 
   loading.value = true
   try {
@@ -61,7 +65,7 @@ async function search() {
         v-model="trackingCode"
         type="text"
         class="input"
-        placeholder="Ex: TRK-7M4Q9X2K8P"
+        placeholder="Ex: TRK-…"
         aria-label="Código de rastreamento"
       />
       <button type="submit" class="btn btn-primary" :disabled="loading">
