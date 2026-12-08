@@ -86,6 +86,42 @@ class NotificationOutboxTest {
   }
 
   @Test
+  void sentEmailContainsTrackingCode() {
+    notificationService.enqueue(
+        new NotificationRequest(
+            UUID.randomUUID(),
+            NotificationEventType.DELIVERY_IN_TRANSIT,
+            FakeOrderSnapshotPort.CANONICAL_ORDER_ID,
+            "cliente@example.invalid",
+            Instant.parse("2026-12-08T02:58:00Z")));
+    commitForProcessing();
+
+    assertEquals(1, notificationService.processPending(10));
+    var body = inMemoryMailSender.getSentMessages().get(0).body();
+    assertTrue(body.contains("Código de rastreamento: " + FakeOrderSnapshotPort.CANONICAL_TRACKING_CODE));
+    assertTrue(body.contains("Atualização registrada em: 07/12/2026 23:58"));
+  }
+
+  @Test
+  void orderLookupFailureAtSendStillSendsWithoutTrackingCode() {
+    notificationService.enqueue(
+        new NotificationRequest(
+            UUID.randomUUID(),
+            NotificationEventType.DELIVERY_DELIVERED,
+            FakeOrderSnapshotPort.CANONICAL_ORDER_ID,
+            "cliente@example.invalid",
+            Instant.parse("2026-12-08T02:58:00Z")));
+    commitForProcessing();
+    doThrow(new IllegalStateException("orders down")).when(fakeOrders).getById(org.mockito.ArgumentMatchers.any());
+
+    assertEquals(1, notificationService.processPending(10));
+    var msg = inMemoryMailSender.getSentMessages().get(0);
+    assertEquals("Entrega concluída", msg.subject());
+    assertFalse(msg.body().contains("Código de rastreamento"));
+    assertTrue(msg.body().contains("07/12/2026 23:58"));
+  }
+
+  @Test
   void enqueueIsIdempotentAndRejectsConflictingPayload() {
     UUID eventId = UUID.randomUUID();
     Instant occurredAt = Instant.parse("2026-11-14T12:00:00.000Z");

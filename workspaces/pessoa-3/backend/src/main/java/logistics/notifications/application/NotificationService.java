@@ -182,13 +182,30 @@ public class NotificationService implements NotificationRequestPort {
       return ProcessResult.NOT_SENT;
     }
     try {
-      mailSender.send(entry.getRecipientEmail(), entry.getSubject(), entry.getBody());
+      mailSender.send(entry.getRecipientEmail(), entry.getSubject(), bodyForSending(entry));
       entry.markSent(clock.instant());
     } catch (Exception ex) {
       recordFailure(entry, "SMTP delivery error");
     }
     outboxRepository.save(entry);
     return entry.getStatus() == OutboxStatus.SENT ? ProcessResult.SENT : ProcessResult.NOT_SENT;
+  }
+
+  /** Re-renders with the tracking code; a failed order lookup just omits it. */
+  private String bodyForSending(NotificationOutboxEntry entry) {
+    String trackingCode = null;
+    try {
+      OrderSnapshot order = orderSnapshotPort.getById(entry.getOrderId());
+      trackingCode = order == null ? null : order.trackingCode();
+    } catch (RuntimeException ex) {
+      log.warn("Notification id={}: tracking code lookup failed", entry.getId());
+    }
+    if (trackingCode == null || trackingCode.isBlank()) {
+      return entry.getBody();
+    }
+    return templateRenderer
+        .render(entry.getEventType(), entry.getOrderId(), entry.getOccurredAt(), trackingCode)
+        .body();
   }
 
   private boolean resolveRecipient(NotificationOutboxEntry entry) {
