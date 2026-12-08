@@ -213,7 +213,7 @@ async function inactivateVehicle(vehicle: Vehicle) {
     <section v-if="formOpen && canManage" class="store-form-panel" aria-labelledby="form-title">
       <h2 id="form-title">{{ editingVehicle ? 'Editar veículo' : 'Cadastrar veículo' }}</h2>
       <form @submit.prevent="saveVehicle">
-        <label for="vehicle-identifier">Identifier</label>
+        <label for="vehicle-identifier">Identificação</label>
         <input
           id="vehicle-identifier"
           v-model="formIdentifier"
@@ -242,8 +242,8 @@ async function inactivateVehicle(vehicle: Vehicle) {
           v-model="formFleetType"
           @change="handleFleetTypeChange"
         >
-          <option value="OWN">Própria (OWN)</option>
-          <option value="THIRD_PARTY">Terceirizada (THIRD_PARTY)</option>
+          <option value="OWN">Própria</option>
+          <option value="THIRD_PARTY">Terceirizada</option>
         </select>
 
         <template v-if="formFleetType === 'THIRD_PARTY'">
@@ -261,7 +261,7 @@ async function inactivateVehicle(vehicle: Vehicle) {
           </select>
         </template>
         <span v-else class="field-help">
-          Frota própria não envia transportadora; mudar para OWN remove o vínculo existente.
+          Frota própria não envia transportadora; mudar para Própria remove o vínculo existente.
         </span>
 
         <p v-if="formError" class="notice error" role="alert">{{ formError }}</p>

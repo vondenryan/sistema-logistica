@@ -59,6 +59,19 @@ describe('autorização da tela de lojas', () => {
     expect(apiMocks.listStores).not.toHaveBeenCalled()
   })
 
+  it('mostra só a frase de sucesso ao criar loja, sem UUID', async () => {
+    apiMocks.createStore.mockResolvedValue({ ...store, id: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb' })
+    const wrapper = mount(StoresView)
+    await flushPromises()
+
+    await wrapper.get('button.primary-button').trigger('click')
+    await wrapper.get('.store-form-panel input[type="text"]').setValue('Loja Nova')
+    await wrapper.get('.store-form-panel form').trigger('submit')
+    await flushPromises()
+
+    expect(wrapper.get('[role="status"]').text()).toBe('Loja criada.')
+  })
+
   it('inativa a loja com PATCH active=false', async () => {
     vi.spyOn(window, 'confirm').mockReturnValue(true)
     apiMocks.patchStore.mockResolvedValue({ ...store, active: false })

@@ -40,6 +40,21 @@ describe('TrackingView', () => {
     expect(wrapper.findAll('.milestone-item')).toHaveLength(3)
   })
 
+  it('rejects codes with invalid characters without calling the API', async () => {
+    const fetchMock = vi.fn()
+    vi.stubGlobal('fetch', fetchMock)
+
+    const wrapper = mount(TrackingView)
+    await wrapper.find('input').setValue('TRK-abc/def')
+    await wrapper.find('form').trigger('submit')
+    await flushPromises()
+
+    expect(fetchMock).not.toHaveBeenCalled()
+    expect(wrapper.find('[role="alert"]').text()).toContain(
+      'Código de rastreamento inválido. Confira o código recebido.'
+    )
+  })
+
   it('shows generic not found message on 404', async () => {
     vi.stubGlobal(
       'fetch',

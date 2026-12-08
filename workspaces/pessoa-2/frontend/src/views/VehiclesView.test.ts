@@ -50,6 +50,9 @@ describe('tela de veículos', () => {
     expect(apiMocks.listVehicles).toHaveBeenCalledWith(0, 20)
 
     await wrapper.get('button.primary-button').trigger('click')
+    expect(wrapper.get('label[for="vehicle-identifier"]').text()).toBe('Identificação')
+    const options = wrapper.findAll('#vehicle-fleet-type option').map((option) => option.text())
+    expect(options).toEqual(['Própria', 'Terceirizada'])
     await wrapper.get('#vehicle-identifier').setValue('VEI-003')
     await wrapper.get('#vehicle-capacity').setValue('750.000')
     await wrapper.get('.store-form-panel form').trigger('submit')

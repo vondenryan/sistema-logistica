@@ -58,7 +58,7 @@ with sync_playwright() as playwright:
     assert saved.value.status == 201
     store = saved.value.json()
     assert store["name"] == name and store["active"]
-    expect(page.get_by_text(f"Loja criada. UUID: {store['id']}", exact=True)).to_be_visible()
+    expect(page.get_by_text("Loja criada.", exact=True)).to_be_visible()
     expect(page.get_by_role("row").filter(has_text=store["id"])).to_contain_text(name)
     page.get_by_role("link", name="Origens", exact=True).click()
     page.get_by_role("button", name="Cadastrar origem", exact=True).click()
