@@ -37,7 +37,7 @@ O backend expõe `GET /api/v1/stores?page=0&size=20`, `GET /api/v1/stores/{store
 
 Nomes são aparados e únicos sem distinção entre maiúsculas e minúsculas; criar ou renomear para um nome existente retorna HTTP 409 `CONFLICT`. `ADMIN` e `OPERATOR` podem listar, criar e atualizar; `STORE` só pode consultar a própria loja. Erros de validação e domínio seguem RFC 9457 `ProblemDetail`, com `code` e `details`, conforme `docs/CONTRACTS_V1.md`.
 
-O fake `CurrentActorPort` está disponível somente no perfil `dev`. Fora desse perfil, este workspace ainda não integra JWT e responde 401 `UNAUTHENTICATED` aos endpoints protegidos; não habilite o fake em ambientes compartilhados ou de produção.
+O fake `CurrentActorPort` está disponível somente no perfil `dev`. Fora desse perfil, o workspace isolado não integra JWT e responde 401 `UNAUTHENTICATED` aos endpoints protegidos; na aplicação integrada (`integration/`), a identidade vem do JWT do P1; não habilite o fake em ambientes compartilhados ou de produção.
 
 ## Contratos compartilhados
 

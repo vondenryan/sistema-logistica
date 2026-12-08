@@ -1,5 +1,7 @@
 # Plano de Integração e Adaptadores — Pessoa 3
 
+> **Situação atual:** este documento descreve o workspace isolado, com fakes locais, como foi desenvolvido nas sprints. A integração com P1 e P2 já foi concluída: a aplicação integrada, com adaptadores reais para todas as portas, está em [`integration/`](../../integration/README.md) e é validada pelo `integration/verify.sh`.
+
 Este documento detalha as portas implementadas, consumidas e a estratégia de substituição de fakes para a integração na Sprint 4.
 
 ## Sprint 4 integrada
