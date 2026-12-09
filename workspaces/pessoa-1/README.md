@@ -1,5 +1,7 @@
 # Pessoa 1 — núcleo e integração
 
+> **Situação atual:** este documento descreve o workspace isolado, com fakes nos perfis `dev` e `test`, como foi desenvolvido nas sprints. A integração com P2 e P3 já foi concluída: a aplicação integrada, com adaptadores reais para todas as portas, está em [`integration/`](../../integration/README.md) e é validada pelo `integration/verify.sh`.
+
 Workspace isolado de identity, orders, billing, routing e shell Vue. Os contratos normativos estão em [docs/CONTRACTS_V1.md](docs/CONTRACTS_V1.md); em divergência com o planejamento de Sprint, prevalecem aqueles contratos e as decisões aprovadas do DAT. As integrações com outras pessoas usam fakes locais nesta Sprint; veja [INTEGRATION.md](INTEGRATION.md). O banco é local a este workspace, sem dependência dos módulos das outras pessoas.
 
 ## Preparação e execução local
@@ -40,7 +42,7 @@ Uma branch por pessoa e Sprint; esta Sprint usa `feat/p1-sprint-1`. Ao concluir,
 
 ## Decisões pendentes
 
-O DAT aprovado não está disponível aqui; regras de cancelamento tardio não especificadas permanecem bloqueadas. Valor inicial da tarifa global e provedor de geocodificação estão pendentes, enquanto a versão comum do Spring Boot ainda depende de aprovação entre equipes. O backend deste workspace fixa Spring Boot 3.5.7; essa escolha local não representa aprovação para a integração. Não presumir decisões para eles.
+O DAT aprovado não está disponível aqui; regras de cancelamento tardio não especificadas permanecem bloqueadas. Valor inicial da tarifa global e provedor de geocodificação estão pendentes, e a versão do Spring Boot (3.5.7 nos três backends) não teve aprovação formal entre as equipes. A lista consolidada de decisões em aberto está no [README da raiz](../../README.md#limitações-conhecidas-e-decisões-em-aberto). Não presumir decisões para eles.
 
 Os testes locais de esquema e fixtures de contrato também podem ser executados separadamente:
 
@@ -64,6 +66,6 @@ Frete e rotas estão descritos em [docs/SPRINT_2_OPERATIONS.md](docs/SPRINT_2_OP
 
 Execute `./scripts/verify-sprint3.sh` para o smoke automatizado com PostgreSQL descartável e fakes, após instalar os pré-requisitos/cache descritos em [operações](docs/SPRINT_3_OPERATIONS.md). O teste não usa o banco Docker normal nem Supabase e limpa seus próprios recursos. Consulte [evidências e limites](docs/SPRINT_3_VALIDATION.md) e o [inventário de integração](INTEGRATION.md) antes de compor os módulos na Sprint 4.
 
-## Sprint 4 — preparação parcial
+## Sprint 4 — integração
 
-As entregas P2/P3 ainda não existem, então a integração permanece bloqueada. Estão preparados Dockerfiles, gateway Nginx, `compose.integration.yml` com PostgreSQL/Mailpit e inventário de pré-requisitos. Veja [operações](docs/SPRINT_4_OPERATIONS.md) e [evidências/pendências](docs/SPRINT_4_VALIDATION.md). O teste de componentes usa dev/fakes explicitamente e não substitui o aceite integrado sem fakes.
+Quando esta seção foi escrita, as entregas P2/P3 ainda não existiam. A integração foi concluída depois e está documentada em [`integration/README.md`](../../integration/README.md). Nesta pasta continuam preparados Dockerfiles, gateway Nginx, `compose.integration.yml` com PostgreSQL/Mailpit e inventário de pré-requisitos. Veja [operações](docs/SPRINT_4_OPERATIONS.md) e [evidências/pendências](docs/SPRINT_4_VALIDATION.md). O teste de componentes usa dev/fakes explicitamente e não substitui o aceite integrado sem fakes.

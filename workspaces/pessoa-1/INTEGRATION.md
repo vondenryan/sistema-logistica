@@ -1,8 +1,10 @@
 # Integração das portas v1
 
+> **Situação atual:** este inventário foi escrito para o workspace isolado, com fakes nos perfis `dev` e `test`, como foi desenvolvido nas sprints. A integração com P2 e P3 já foi concluída: a aplicação integrada, com adaptadores reais para todas as portas, está em [`integration/`](../../integration/README.md) e é validada pelo `integration/verify.sh`.
+
 Fonte normativa: [CONTRACTS_V1.md](docs/CONTRACTS_V1.md), versão 1.0.0. Sprint 3 usa o módulo P1 isolado; a composição com P2/P3 e o teste entre provedores são trabalho pendente da Sprint 4. A troca será por injeção de portas Java no monólito, sem HTTP interno, importação de entidades ou SQL alheio. A presença de um contrato ou fake não prova compatibilidade com um provedor real.
 
-| Porta | Provedor → consumidor | Situação P1 independente / substituição pendente | Dados e identidade relevantes |
+| Porta | Provedor → consumidor | Situação no workspace P1 isolado (na integração, todas usam o provedor real) | Dados e identidade relevantes |
 |---|---|---|---|
 | CurrentActor | P1 identity → P1/P2/P3 | P1 usa JWT real; P2/P3 devem conectar identity na composição | actorId, role, storeId?/driverId?; ausência 401, escopo 403 ou recurso oculto 404 |
 | OrderSnapshot | P1 orders → P3 | serviço P1 local; ligação P3 pendente | orderId, storeId, originId, status, endereços, recipientName, recipientEmail?, trackingCode, totalWeightKg, freightAmount nullable, currency BRL; lookup ID/código |
