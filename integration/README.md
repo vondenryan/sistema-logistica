@@ -55,6 +55,38 @@ docker compose exec -T -e P2_SMOKE_PASSWORD postgres psql -U logistics -d logist
 
 Use `sprint4-operator@example.invalid` para administrar e `sprint4-driver@example.invalid` para o motorista predefinido. Ao iniciar uma rota, o motorista registra a entrada em trânsito no painel. Quando todas as entregas estiverem concluídas, um operador pode concluir a rota pelo painel P1 ou com `POST /api/v1/routes/{id}/complete` e corpo `{}`. O comando verifica as entregas pela porta do P3 e libera motorista e veículo pela porta do P2 na mesma transação. Repetir o comando devolve a rota concluída.
 
+## Usar o banco do Supabase
+
+O arquivo `compose.supabase.yml` troca o PostgreSQL local por um projeto do Supabase. O backend continua igual: o Flyway cria os schemas e tabelas na primeira subida e valida os checksums nas seguintes. O PostgreSQL local não sobe e o volume dele fica intacto. Para voltar ao banco local, basta subir sem esse arquivo.
+
+No painel do Supabase, abra **Connect** e copie os dados do **Session pooler**. Não use a conexão direta, que só funciona por IPv6, e o Docker costuma ter apenas IPv4. Também não use o *Transaction pooler* (porta 6543), que não aceita prepared statements nem o Flyway. No `.env` privado, preencha:
+
+| Variável | Valor |
+| --- | --- |
+| `SUPABASE_DB_URL` | `jdbc:postgresql://<host do session pooler>:5432/postgres?sslmode=require` |
+| `SUPABASE_DB_USER` | `postgres.<id do projeto>`, como aparece no painel |
+| `DB_PASSWORD` | senha do banco do projeto Supabase |
+| `SUPABASE_POOL_SIZE` | opcional; padrão 5, por causa do limite de conexões do pooler no plano gratuito |
+
+```sh
+cd integration
+docker compose -f compose.yml -f compose.supabase.yml up -d --build --wait
+```
+
+O `sslmode=require` é obrigatório: sem SSL o backend não conecta. Não coloque a senha na URL nem em arquivos versionados.
+
+Depois da primeira subida, rode uma vez o `supabase-protect-public.sql`. O Supabase publica o schema `public` pela Data API, e a única tabela do HexLog nele é o histórico do Flyway do P1; o script tira o acesso dos papéis `anon` e `authenticated`. O HexLog não usa a Data API, então desativá-la no painel também resolve. Com o psql do próprio Docker (o host e o usuário são os mesmos do `.env`):
+
+```sh
+docker run --rm -i -e PGPASSWORD="$DB_PASSWORD" postgres:16 \
+  psql "host=<host do session pooler> port=5432 dbname=postgres user=postgres.<id do projeto> sslmode=require" \
+  < supabase-protect-public.sql
+```
+
+Os seeds das contas de demonstração funcionam no Supabase da mesma forma: use o comando acima com `-e P2_SMOKE_PASSWORD` e os arquivos `../workspaces/pessoa-2/scripts/seed-integration-actors.sql` e `../workspaces/pessoa-3/scripts/seed-smoke-drivers.sql` no lugar do script. Eles acham o `pgcrypto` tanto em `public` (banco local) quanto em `extensions` (Supabase).
+
+Para publicar o sistema numa VM, veja [DEPLOY_ORACLE_CLOUD.md](DEPLOY_ORACLE_CLOUD.md).
+
 ## Diagnosticar a cotação no OSRM real
 
 Um `502` com código `UPSTREAM_ERROR` significa que o backend recebeu uma resposta inesperada do OSRM. Depois de reproduzir, confira o código e os detalhes da requisição de frete na aba **Rede** do navegador. Execute os comandos abaixo em `integration/` para verificar o log e consultar a URL configurada com coordenadas de exemplo a partir da rede do backend.

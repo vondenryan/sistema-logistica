@@ -1,0 +1,20 @@
+# Usa um banco do Supabase no lugar do PostgreSQL local.
+#
+#   docker compose -f compose.yml -f compose.supabase.yml up -d --build --wait
+#
+# DB_PASSWORD passa a ser a senha do banco do Supabase. O PostgreSQL local fica
+# no perfil "local-db" e não sobe, então o volume local não é usado nem apagado.
+# Detalhes, inclusive por que usar o pooler em modo session, em README.md.
+services:
+  postgres:
+    profiles: ["local-db"]
+
+  backend:
+    environment:
+      DB_URL: ${SUPABASE_DB_URL:?Defina SUPABASE_DB_URL (JDBC do pooler em modo session, com sslmode=require)}
+      DB_USER: ${SUPABASE_DB_USER:?Defina SUPABASE_DB_USER (postgres.<id-do-projeto>)}
+      # O pooler compartilhado do plano gratuito limita as conexões por projeto.
+      SPRING_DATASOURCE_HIKARI_MAXIMUMPOOLSIZE: ${SUPABASE_POOL_SIZE:-5}
+    depends_on: !override
+      mailpit:
+        condition: service_started

@@ -1,0 +1,26 @@
+# Ajustes para rodar numa VM da Oracle Cloud (ou outra VM pública).
+#
+#   docker compose -f compose.yml -f compose.supabase.yml -f compose.oracle.yml up -d --build --wait
+#
+# Sem compose.supabase.yml, o PostgreSQL local continua sendo usado.
+# Passo a passo em DEPLOY_ORACLE_CLOUD.md.
+services:
+  postgres:
+    restart: unless-stopped
+
+  backend:
+    restart: unless-stopped
+    environment:
+      # Limita a memória da JVM a uma fração da RAM da VM.
+      JAVA_TOOL_OPTIONS: ${BACKEND_JAVA_OPTS:--XX:MaxRAMPercentage=50}
+
+  gateway:
+    restart: unless-stopped
+    # Publica o gateway em todas as interfaces da VM. O Docker preserva o IP real
+    # do cliente, que o backend usa nos limites de login e de rastreamento.
+    ports: !override
+      - "${PUBLIC_HTTP_PORT:-80}:80"
+
+  mailpit:
+    # A interface do Mailpit continua só em 127.0.0.1 (acesso por túnel SSH).
+    restart: unless-stopped

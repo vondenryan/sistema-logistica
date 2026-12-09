@@ -26,6 +26,8 @@ cd integration && docker compose up -d --build --wait
 
 Depois, abra http://127.0.0.1:18000/. O rastreamento público funciona sem login.
 
+Para usar o banco do Supabase ou publicar numa VM da Oracle Cloud, veja [Usar o banco do Supabase](integration/README.md#usar-o-banco-do-supabase) e [DEPLOY_ORACLE_CLOUD.md](integration/DEPLOY_ORACLE_CLOUD.md).
+
 ## Validação
 
 - `bash integration/verify.sh` sobe uma composição descartável e roda a jornada completa. A jornada passa por pedido, frete, rota, frota, entrega, rastreamento, e-mail e PDF. Depois o script testa os três módulos no Chromium e restaura o banco conferindo os checksums do Flyway.
@@ -33,7 +35,7 @@ Depois, abra http://127.0.0.1:18000/. O rastreamento público funciona sem login
 
 ## Limitações conhecidas e decisões em aberto
 
-O sistema é acadêmico e não tem configuração de produção: o e-mail vai para o Mailpit, o gateway usa HTTP local e os testes usam um OSRM simulado. As decisões abaixo ficaram em aberto no projeto e estão tratadas de forma conservadora:
+O sistema é acadêmico e não tem configuração de produção: o e-mail vai para o Mailpit, o gateway usa HTTP sem TLS (inclusive no deploy de demonstração na Oracle Cloud) e os testes usam um OSRM simulado. As decisões abaixo ficaram em aberto no projeto e estão tratadas de forma conservadora:
 
 - **Cancelamento tardio de pedidos:** a regra não foi definida. Nenhum fluxo cancela rotas, e liberar a frota com o motivo `ROUTE_CANCELLED` devolve `PRECONDITION_FAILED`.
 - **Tarifa de frete:** não há valor oficial. A tarifa por km é configurada por ambiente (`FREIGHT_TARIFF_PER_KM`).
@@ -42,4 +44,4 @@ O sistema é acadêmico e não tem configuração de produção: o e-mail vai pa
 - **Versão do Spring Boot:** 3.5.7 em todos os backends, sem aprovação formal entre as equipes.
 - **Adições ao contrato v1:** `GET /api/v1/routes/by-orders` e o campo `currentRouteId` de motoristas e veículos estão documentados no `CONTRACTS_V1.md` e aguardam aprovação formal.
 - **Pedido pelo perfil Loja:** o formulário ainda pede os códigos da loja e da origem, porque o módulo de frota não permite à loja listar origens.
-- **Supabase:** previsto nos planos como banco final, não foi integrado.
+- **Supabase:** a aplicação integrada pode usar um projeto do Supabase no lugar do PostgreSQL local (`integration/compose.supabase.yml`). Os testes automáticos e o CI continuam com o PostgreSQL local.
