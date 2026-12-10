@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Quarto dos Sonhos · 3D</title>
+<meta name="claude:search" content="Visualização 3D interativa de um quarto gamer com paredes de espuma acústica, mesa em L com monitor ultrawide, PC com vidro e RGB, TV com consoles, frigobar retrô, puff e cockpit de sim racing. Dá para girar a câmera, saltar entre ambientes, ligar ou desligar o RGB e a luz do dia, e consultar um inventário com modelos e preços. Parece um setup room ou game room em Three.js.">
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:#050507;color:#e8e9ee;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow:hidden}
+#stage{position:fixed;inset:0}
+#stage canvas{display:block;cursor:grab;touch-action:none}
+header{position:fixed;top:14px;left:16px;pointer-events:none;text-shadow:0 1px 8px #000}
+header h1{margin:0;font-size:18px;font-weight:650;letter-spacing:.2px}
+header p{margin:2px 0 0;font-size:12px;color:#aab0c0}
+.bar{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);display:flex;gap:6px;padding:6px;background:rgba(14,15,20,.72);backdrop-filter:blur(10px);border:1px solid rgba(255,255,255,.08);border-radius:14px;flex-wrap:wrap;justify-content:center;max-width:calc(100vw - 24px)}
+button{font:inherit;color:inherit}
+.bar button,#toggle{background:transparent;border:0;border-radius:9px;padding:8px 12px;font-size:13px;cursor:pointer;color:#c9ccd8}
+.bar button:hover,#toggle:hover{background:rgba(255,255,255,.08)}
+.bar button.on{background:#e8e9ee;color:#0b0c10}
+.sep{width:1px;background:rgba(255,255,255,.12);margin:4px 2px}
+#toggle{position:fixed;top:12px;right:12px;background:rgba(14,15,20,.72);border:1px solid rgba(255,255,255,.08);backdrop-filter:blur(10px);padding:9px 14px}
+aside{position:fixed;top:0;right:0;bottom:0;width:380px;max-width:92vw;background:rgba(11,12,16,.9);backdrop-filter:blur(14px);border-left:1px solid rgba(255,255,255,.08);transform:translateX(100%);transition:transform .3s;display:flex;flex-direction:column;z-index:5}
+body.panel aside{transform:none}
+body.panel #toggle{display:none}
+aside .top{padding:16px 16px 10px;display:flex;justify-content:space-between;align-items:flex-start;gap:8px;border-bottom:1px solid rgba(255,255,255,.07)}
+aside .top h2{margin:0;font-size:15px}
+aside .top small{display:block;color:#8d93a6;font-size:11px;margin-top:2px}
+aside .top b{font-size:17px;color:#ffd24a;white-space:nowrap}
+#close{background:none;border:0;color:#8d93a6;font-size:20px;cursor:pointer;padding:0 4px}
+#list{overflow:auto;padding:6px 10px 20px;flex:1}
+.cat{display:flex;justify-content:space-between;padding:14px 6px 6px;font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:#8d93a6}
+.cat b{color:#c9ccd8;font-weight:600}
+.row{display:flex;justify-content:space-between;gap:10px;width:100%;text-align:left;background:transparent;border:0;border-radius:9px;padding:8px 8px;cursor:pointer}
+.row:hover{background:rgba(255,255,255,.07)}
+.row .n{font-size:13px;display:flex;flex-direction:column}
+.row small{color:#8d93a6;font-size:11px;margin-top:1px}
+.row .p{font-size:12px;color:#c9ccd8;white-space:nowrap;font-variant-numeric:tabular-nums}
+#card{position:fixed;left:16px;bottom:78px;width:300px;max-width:calc(100vw - 32px);background:rgba(14,15,20,.85);backdrop-filter:blur(12px);border:1px solid rgba(255,210,74,.35);border-radius:14px;padding:12px 14px;opacity:0;transform:translateY(8px);transition:.2s;pointer-events:none}
+#card.show{opacity:1;transform:none}
+#card i{font-style:normal;font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:#ffd24a}
+#card h3{margin:2px 0 2px;font-size:16px}
+#card p{margin:0 0 6px;font-size:12px;color:#aab0c0}
+#card b{font-size:15px}
+#tip{position:fixed;left:0;top:0;pointer-events:none;background:rgba(14,15,20,.9);border:1px solid rgba(255,255,255,.12);padding:5px 9px;border-radius:8px;font-size:12px;opacity:0;transition:opacity .12s;z-index:9;white-space:nowrap}
+.hint{position:fixed;top:48px;left:16px;font-size:11px;color:#7f8599;pointer-events:none}
+@media(max-width:760px){header p,.hint{display:none}.bar button{padding:7px 9px;font-size:12px}}
+</style>
+</head>
+<body>
+<div id="stage"></div>
+<header><h1>Quarto dos Sonhos</h1><p>Visualização 3D · arraste para girar, role para aproximar, clique nos objetos</p></header>
+<div class="bar">
+  <button data-cam="geral" class="on">Visão geral</button>
+  <button data-cam="setup">Mesa gamer</button>
+  <button data-cam="tv">TV &amp; consoles</button>
+  <button data-cam="rig">Sim racing</button>
+  <button data-cam="topo">De cima</button>
+  <span class="sep"></span>
+  <button id="rgb" class="on">RGB</button>
+  <button id="day" class="on">Luz do dia</button>
+</div>
+<button id="toggle">Inventário</button>
+<aside>
+  <div class="top"><div><h2>Inventário do quarto</h2><small>Clique num item para ir até ele</small></div><div style="text-align:right"><b id="total"></b><button id="close" onclick="document.body.classList.remove('panel')">×</button></div></div>
+  <div id="list"></div>
+</aside>
+<div id="card"></div>
+<div id="tip"></div>
+<script>/*BUNDLE*/</script>
+</body>
+</html>
