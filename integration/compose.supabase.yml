@@ -4,6 +4,7 @@
 #
 # DB_PASSWORD passa a ser a senha do banco do Supabase. O PostgreSQL local fica
 # no perfil "local-db" e não sobe, então o volume local não é usado nem apagado.
+# Exige Docker Compose 2.24.4 ou mais recente, por causa do !override abaixo.
 # Detalhes, inclusive por que usar o pooler em modo session, em README.md.
 services:
   postgres:

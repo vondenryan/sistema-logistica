@@ -1,5 +1,7 @@
 \set ON_ERROR_STOP on
--- Rode uma vez no Supabase, depois da primeira subida do backend (que cria as tabelas).
+-- Prefira desativar a Data API no painel (Integrations > Data API > Enable Data API):
+-- o HexLog não a usa. Se ela ficar ligada, rode este script uma vez no Supabase,
+-- logo depois da primeira subida do backend (que cria as tabelas).
 --
 -- O Supabase publica o schema public pela Data API (PostgREST) e dá aos papéis
 -- anon e authenticated acesso às tabelas criadas nele. O HexLog não usa a Data API;
